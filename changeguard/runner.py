@@ -92,7 +92,8 @@ def execution_workspace(repo, revision, install_command="-m pip install -e . pyt
         run_command(["git", "worktree", "add", "--detach", str(checkout), sha], cwd=repo)
         setup_started = time.monotonic()
         try:
-            python = Path(python_executable).resolve() if python_executable else None
+            # Resolving a POSIX venv symlink escapes the venv and loses its packages.
+            python = Path(python_executable).absolute() if python_executable else None
             if python is None:
                 venv = root / "venv"
                 creation = execute_process([sys.executable, "-m", "venv", str(venv)], checkout, setup_timeout, root / "venv.log")

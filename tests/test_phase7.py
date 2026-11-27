@@ -11,6 +11,22 @@ from changeguard.git_analyser import resolve_commit
 from changeguard.runner import duration_range, junit_outcomes, run_plan, validate_plan
 
 
+def test_existing_venv_interpreter_is_not_resolved_outside_environment(tmp_path):
+    import os
+    import venv
+
+    from changeguard.runner import execution_workspace
+    repo = make_repository(tmp_path)
+    environment = tmp_path / "existing-venv"
+    venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt").create(environment)
+    executable = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    with execution_workspace(repo, "HEAD", python_executable=executable) as (_, python, _, metadata):
+        assert str(python) == str(executable.absolute())
+        prefix = subprocess.check_output([str(python), "-c", "import sys; print(sys.prefix)"], text=True).strip()
+        assert Path(prefix).resolve() == environment.resolve()
+        assert metadata["interpreter"] == str(executable.absolute())
+
+
 def plan(repo, tests, cost=.01, budget=10.):
     return {"commit_sha": resolve_commit(repo), "budget_seconds": budget,
         "selected_tests": [{"test_file": test, "risk_score": .9, "estimated_duration": cost,

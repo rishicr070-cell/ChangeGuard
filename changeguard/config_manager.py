@@ -105,7 +105,10 @@ class ChangeGuardConfig:
 def _read(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: invalid YAML configuration") from exc
     if data is None:
         return {}
     if not isinstance(data, dict):

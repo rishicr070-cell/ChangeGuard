@@ -10,7 +10,10 @@ from pathlib import Path
 
 
 def run(*args: str) -> str:
-    return subprocess.run(list(args), check=True, capture_output=True, text=True).stdout.strip()
+    result = subprocess.run(list(args), check=False, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"{' '.join(args[:4])} exited {result.returncode}:\n{result.stdout[-6000:]}\n{result.stderr[-6000:]}")
+    return result.stdout.strip()
 
 
 def main() -> int:
