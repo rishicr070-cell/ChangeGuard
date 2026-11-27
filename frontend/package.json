@@ -1,0 +1,13 @@
+{
+  "name": "changeguard-ui-checks",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "format": "prettier --write ../app/static/* playwright.config.js tests/*.js",
+    "check": "prettier --check ../app/static/* playwright.config.js tests/*.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "prettier": "^3.10.1"
+  }
+}

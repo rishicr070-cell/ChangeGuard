@@ -1,0 +1,36 @@
+repository:
+  source_roots:
+  - .
+  test_roots:
+  - tests
+  test_command: -m pytest
+  install_command: -m pip install -e .[test]
+  test_patterns:
+  - test_*.py
+  - '*_test.py'
+  exclude_patterns:
+  - data/**
+  - models/**
+  - output/**
+  - tmp/**
+  - frontend/node_modules/**
+budget:
+  default_budget_seconds: 120
+  max_budget_seconds: 3600
+  min_budget_seconds: 10
+model:
+  model_dir: models
+  calibration_method: isotonic
+  fallback_policy: dependency_only
+  uncertainty_threshold: 0.5
+cache:
+  enabled: true
+  cache_dir: .changeguard_cache
+  max_age_days: 30
+  max_size_gb: 5.0
+telemetry:
+  enabled: false
+  endpoint: ''
+  anonymize: true
+language: python
+framework: pytest

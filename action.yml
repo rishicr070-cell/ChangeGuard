@@ -1,0 +1,68 @@
+name: ChangeGuard
+description: Explainable test selection and deadline-enforced execution across a base/head diff
+inputs:
+  repository-path:
+    description: Checked-out target Git repository
+    default: '.'
+  head-sha:
+    description: Target commit (defaults to HEAD for manual runs)
+    default: HEAD
+  base-sha:
+    description: Base of the complete change; empty means first parent
+    default: ''
+  budget-seconds:
+    description: Selected test execution budget, excluding setup and optional full comparison
+    default: '120'
+  compare-full:
+    description: Run a separate full suite for measured comparison
+    default: 'false'
+  collect-coverage:
+    description: Explicitly execute the base suite to collect prior coverage
+    default: 'false'
+  output-directory:
+    description: Directory for recommendations, measured reports and summary
+    default: changeguard-results
+outputs:
+  report-directory:
+    description: Directory containing reviewable artifacts
+    value: ${{ steps.run.outputs.report_dir }}
+  selected-count:
+    description: Number of selected test files
+    value: ${{ steps.run.outputs.selected_count }}
+  status:
+    description: passed, tests_failed, incomplete_or_error, or failed
+    value: ${{ steps.run.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - name: Install ChangeGuard from the action source
+      shell: bash
+      env:
+        ACTION_SOURCE: ${{ github.action_path }}
+      run: python -m pip install "$ACTION_SOURCE"
+    - name: Plan and run the full change
+      id: run
+      shell: bash
+      env:
+        CG_REPO: ${{ inputs.repository-path }}
+        CG_HEAD: ${{ inputs.head-sha }}
+        CG_BASE: ${{ inputs.base-sha }}
+        CG_BUDGET: ${{ inputs.budget-seconds }}
+        CG_COMPARE: ${{ inputs.compare-full }}
+        CG_COVERAGE: ${{ inputs.collect-coverage }}
+        CG_OUTPUT: ${{ inputs.output-directory }}
+      run: |
+        python - <<'PY'
+        import os
+        from changeguard.ci import main
+        args = ['--repo', os.environ['CG_REPO'], '--head', os.environ['CG_HEAD'],
+                '--budget-seconds', os.environ['CG_BUDGET'], '--output-dir', os.environ['CG_OUTPUT']]
+        if os.environ['CG_BASE']:
+            args += ['--base', os.environ['CG_BASE']]
+        for key, flag in [('CG_COMPARE', '--compare-full'), ('CG_COVERAGE', '--collect-coverage')]:
+            if os.environ[key].lower() not in {'true', 'false'}:
+                raise SystemExit(f'{key} must be true or false')
+            if os.environ[key].lower() == 'true':
+                args.append(flag)
+        raise SystemExit(main(args))
+        PY

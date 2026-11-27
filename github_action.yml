@@ -1,0 +1,41 @@
+# Consumer template: copy into .github/workflows/changeguard.yml.
+# Replace OWNER/ChangeGuard@COMMIT_SHA with the published action repository and
+# an immutable commit SHA. The target repository must be checked out first.
+name: ChangeGuard
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      head_sha:
+        default: ''
+        description: Target commit (empty uses dispatch revision)
+      base_sha:
+        default: ''
+        description: Base commit (empty uses first parent)
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: OWNER/ChangeGuard@COMMIT_SHA
+        with:
+          repository-path: .
+          head-sha: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
+          base-sha: ${{ github.event.pull_request.base.sha || inputs.base_sha || '' }}
+          budget-seconds: '120'
+          compare-full: 'true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: changeguard-results
+          path: changeguard-results

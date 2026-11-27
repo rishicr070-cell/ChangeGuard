@@ -1,0 +1,79 @@
+# ChangeGuard Configuration Example
+# Copy this file to .changeguard.yml in your repository root or to ~/.changeguard.yml for global settings
+
+repository:
+  # Source code directories (relative to repo root)
+  source_roots:
+    - src
+    - lib
+
+  # Test directories (relative to repo root)
+  test_roots:
+    - tests
+    - test
+
+  # pytest command (arguments after python -m)
+  test_command: "-m pytest"
+
+  # Installation command for dependencies (arguments after python -m)
+  install_command: "-m pip install -e . pytest"
+
+  # Test file patterns
+  test_patterns:
+    - "test_*.py"
+    - "*_test.py"
+
+  # Patterns to exclude from analysis
+  exclude_patterns:
+    - "**/migrations/**"
+    - "**/vendor/**"
+
+budget:
+  # Default CI time budget in seconds
+  default_budget_seconds: 120
+
+  # Maximum allowed budget
+  max_budget_seconds: 3600
+
+  # Minimum allowed budget
+  min_budget_seconds: 10
+
+model:
+  # Directory for trained model artifacts
+  model_dir: "models"
+
+  # Calibration method: isotonic, platt, or none
+  calibration_method: "isotonic"
+
+  # Fallback policy when model unavailable: dependency_only, coverage_only, random
+  fallback_policy: "dependency_only"
+
+  # Uncertainty threshold for fallback decisions
+  uncertainty_threshold: 0.5
+
+cache:
+  # Enable caching of analysis results
+  enabled: true
+
+  # Cache directory
+  cache_dir: ".changeguard_cache"
+
+  # Maximum age of cache entries in days
+  max_age_days: 30
+
+  # Maximum cache size in GB
+  max_size_gb: 5.0
+
+telemetry:
+  # Enable anonymous usage telemetry
+  enabled: false
+
+  # Telemetry endpoint (leave empty for default)
+  endpoint: ""
+
+  # Anonymize repository paths and identifiers
+  anonymize: true
+
+# Language and framework (for future multi-language support)
+language: "python"
+framework: "pytest"

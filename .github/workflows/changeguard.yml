@@ -1,0 +1,69 @@
+name: ChangeGuard test selection
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      head_sha:
+        description: Target revision (empty uses the dispatched revision)
+        default: ''
+      base_sha:
+        description: Base revision (empty uses first parent)
+        default: ''
+      budget_seconds:
+        description: Selected execution budget in seconds
+        default: '120'
+      compare_full:
+        description: Also run the full suite
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  select-and-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ./
+        with:
+          head-sha: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
+          base-sha: ${{ github.event.pull_request.base.sha || inputs.base_sha || '' }}
+          budget-seconds: ${{ inputs.budget_seconds || '120' }}
+          compare-full: ${{ inputs.compare_full && 'true' || 'false' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: changeguard-results
+          path: changeguard-results
+  comment:
+    needs: select-and-run
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.CHANGEGUARD_PR_COMMENTS == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: changeguard-results
+          path: result
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('result/summary.md', 'utf8');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number, body
+            });
