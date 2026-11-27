@@ -18,8 +18,8 @@
 - `.github/workflows/changeguard.yml` handles PR and manual triggers. Optional
   comments run in a separate job enabled by `CHANGEGUARD_PR_COMMENTS=true`, with
   no target code execution in the job holding PR write permission.
-- `github_action.yml` is a consumer template; replace its source reference with
-  the published repository and immutable commit SHA before copying it elsewhere.
+- `github_action.yml` is a consumer template pinned to a published, immutable
+  ChangeGuard commit. It can be copied into another project's workflows directory.
 - `.github/workflows/ci.yml` runs Windows/Linux tests, lint, a typed deployment
   boundary check, package validation, browser tests, real composite-action
   integration and Docker build/runtime checks on pull requests as well as pushes.

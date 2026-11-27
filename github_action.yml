@@ -1,6 +1,6 @@
 # Consumer template: copy into .github/workflows/changeguard.yml.
-# Replace OWNER/ChangeGuard@COMMIT_SHA with the published action repository and
-# an immutable commit SHA. The target repository must be checked out first.
+# Pinned to the published action source. The target repository must be checked
+# out first; update this immutable reference after validating a newer release.
 name: ChangeGuard
 on:
   pull_request:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: OWNER/ChangeGuard@COMMIT_SHA
+      - uses: rishicr070-cell/ChangeGuard@0e2567354a42fdd101759755b3f7b3624f5ade8e
         with:
           repository-path: .
           head-sha: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}
