@@ -92,6 +92,7 @@ let pollTimer,
   toastTimer,
   submissionPending = false;
 const terminal = (s) => !["queued", "running", "cancelling"].includes(s);
+const revisionOf = (value) => String(value || "").trim() || "HEAD";
 const num = (v, digits = 0) =>
   Number.isFinite(Number(v)) && v !== null && v !== ""
     ? Number(v).toLocaleString(undefined, { maximumFractionDigits: digits })
@@ -151,7 +152,7 @@ async function api(path, options = {}) {
   }
   if (!response.ok) {
     let detail = data.detail;
-    throw new Error(
+    const error = new Error(
       typeof detail === "string"
         ? detail
         : Array.isArray(detail)
@@ -160,6 +161,8 @@ async function api(path, options = {}) {
               .join("; ")
           : `Request failed (${response.status})`,
     );
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -202,7 +205,7 @@ function fresh(job) {
   return (
     job?.status === "completed" &&
     job.context?.requested_repo === state.config.repo.trim() &&
-    job.context?.requested_commit === state.config.commit.trim()
+    job.context?.requested_commit === revisionOf(state.config.commit)
   );
 }
 function sameSettings(job) {
@@ -448,9 +451,9 @@ function render() {
   $("#breadcrumb").textContent = navItems.find(
     ([key]) => key === state.page,
   )[1];
-  $("#content").innerHTML = { overview, planner, execution, models, reports }[
-    state.page
-  ]();
+  $("#content").innerHTML =
+    notice(state.catalog.warnings || []) +
+    { overview, planner, execution, models, reports }[state.page]();
   document.title = `${$("#breadcrumb").textContent} · ChangeGuard`;
   if (previousPage === state.page) {
     document.querySelectorAll("#content details").forEach((el) => {
@@ -510,7 +513,7 @@ async function acceptJob(job, notify = true) {
       state.evidence = job;
       if (
         job.context?.requested_repo === state.config.repo.trim() &&
-        job.context?.requested_commit === state.config.commit.trim()
+        job.context?.requested_commit === revisionOf(state.config.commit)
       )
         Object.assign(state.config, job.result.evidence);
     }
@@ -546,6 +549,12 @@ async function poll(id) {
     if (!terminal(job.status)) pollTimer = setTimeout(() => poll(id), 1200);
   } catch (error) {
     toast(`Progress connection interrupted: ${error.message}`, true);
+    if (error.status === 404) {
+      if (state.active?.id === id) state.active = null;
+      persist();
+      render();
+      return;
+    }
     pollTimer = setTimeout(() => poll(id), 4000);
   }
 }
@@ -574,7 +583,7 @@ async function start(action) {
       ...state.config,
       action,
       repo: state.config.repo.trim(),
-      commit: state.config.commit.trim() || "HEAD",
+      commit: revisionOf(state.config.commit),
       plan_job_id: state.plan?.id || "",
     };
     const job = await api("/api/jobs", {

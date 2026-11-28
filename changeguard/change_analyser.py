@@ -127,7 +127,7 @@ def build_change_report(
         "dependency_depth": test_distances,
         "coverage_evidence": {"available": False, "note": "This static change report does not execute tests; supply collected parent coverage to the recommendation workflow."},
         "limitations": [
-            "Impact paths are based on static imports in the currently checked-out repository tree.",
+            "Impact paths use the supplied static import graph; CLI reports use the requested revision's Git snapshot.",
             "Dynamic imports, fixtures, plugins, and runtime reflection are not resolved.",
             "Affected tests are candidates only; ChangeGuard did not run them in this command.",
         ],

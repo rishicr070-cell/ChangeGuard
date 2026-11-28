@@ -62,6 +62,11 @@ coverage is prior evidence; target coverage is retrospective evidence.
 coverage mapping cannot supply valid prior evidence for every historical commit.
 Missing labels must not become zero/failing/passing guesses.
 
+Historical construction follows the first-parent ancestry chain and reads each
+revision's source/test inventory and import graph from immutable Git objects.
+Tests added later or present only in a dirty working tree cannot appear in older
+rows. The summary identifies this history scope explicitly.
+
 ## Collection scope
 
 The 200-repository candidate manifest is discovery metadata only. Successful

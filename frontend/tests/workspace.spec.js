@@ -151,6 +151,66 @@ test("new workspace completes analysis, planning, evidence inspection and measur
   expect(errors).toEqual([]);
 });
 
+test("blank revision means HEAD and filtered evidence keeps the correct file", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#connection-label")).toHaveText(
+    "Engine connected",
+  );
+  await page.locator("#repository-input").fill(fixture);
+  await page.locator('[data-config="commit"]').fill("");
+  await page.locator('[data-config="budget_seconds"]').fill("30");
+  await page.locator('nav a[href="#planner"]').click();
+  await page.locator('[data-config="strategy"]').selectOption("random");
+  await page.locator('[data-action="recommend"]').click();
+  await expect(page.locator("#test-rows tr")).toHaveCount(2, {
+    timeout: 40000,
+  });
+  const file = await page.locator("#test-rows .test-name").nth(1).textContent();
+  await page.locator("#test-filter").fill(file);
+  await expect(page.locator("#test-rows tr")).toHaveCount(1);
+  await page.locator("#test-rows [data-test]").click();
+  await expect(page.locator("#detail-dialog h2")).toHaveText(file);
+  await page.locator("#close-dialog").click();
+  await page.locator('nav a[href="#execution"]').click();
+  await expect(page.locator('[data-action="execute"]')).toBeEnabled();
+});
+
+test("deleted jobs stop polling and release submission controls", async ({
+  page,
+}) => {
+  let polls = 0;
+  await page.route("**/api/jobs", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({
+      json: {
+        id: "gone-review",
+        action: "analyse",
+        status: "running",
+        stage: "Reading repository",
+        config: route.request().postDataJSON(),
+        result: {},
+        created_at: new Date().toISOString(),
+      },
+    });
+  });
+  await page.route("**/api/jobs/gone-review", async (route) => {
+    polls += 1;
+    await route.fulfill({ status: 404, json: { detail: "Job not found" } });
+  });
+  await page.goto("/");
+  await expect(page.locator("#connection-label")).toHaveText(
+    "Engine connected",
+  );
+  await page.locator("#repository-input").fill(fixture);
+  await page.locator('[data-action="analyse"]').click();
+  await expect(page.locator("#toast")).toContainText("Job not found");
+  await expect(page.locator('[data-action="analyse"]')).toBeEnabled();
+  await page.waitForTimeout(4300);
+  expect(polls).toBe(1);
+});
+
 test("all pages fit a mobile viewport and keyboard navigation works", async ({
   page,
 }) => {

@@ -179,8 +179,12 @@ def test_evidence_collection_exposes_empty_and_partial_failure(workspace, tmp_pa
     assert client.get(f"/api/jobs/{job['id']}/files/outcomes.summary.json").status_code == 200
 
 
-def test_training_uses_selected_model_directory_and_retains_its_report(
-    workspace, tmp_path, monkeypatch
+@pytest.mark.parametrize("action,report_name", [
+    ("train", "calibrated-evaluation.json"),
+    ("evaluate", "cross-project-calibrated.json"),
+])
+def test_model_jobs_use_selected_directory_and_retain_their_report(
+    workspace, tmp_path, monkeypatch, action, report_name
 ):
     client, queue = workspace
     dataset = tmp_path / "labelled.csv"
@@ -191,7 +195,8 @@ def test_training_uses_selected_model_directory_and_retains_its_report(
         assert args[args.index("--model-dir") + 1] == str(model_dir)
         report_dir = __import__("pathlib").Path(args[args.index("--report-dir") + 1])
         assert report_dir == queue.directory / job["id"]
-        (report_dir / "calibrated-evaluation.json").write_text(
+        assert args[0] == ("train-calibrated" if action == "train" else "evaluate-calibrated")
+        (report_dir / report_name).write_text(
             json.dumps({"comprehensive_metrics": {"logistic_regression": {"f1": 0.4}}}),
             encoding="utf-8",
         )
@@ -199,7 +204,7 @@ def test_training_uses_selected_model_directory_and_retains_its_report(
     monkeypatch.setattr(queue, "command", fake_command)
     response = client.post(
         "/api/jobs",
-        json={"action": "train", "dataset_path": str(dataset), "model_dir": str(model_dir)},
+        json={"action": action, "dataset_path": str(dataset), "model_dir": str(model_dir)},
     )
     job = wait(client, response.json()["id"])
     assert job["status"] == "completed"
@@ -216,3 +221,96 @@ def test_collection_window_can_be_pinned_before_head(tmp_path):
     command(["git", "add", "."], repo)
     command(["git", "commit", "-m", "new tip"], repo)
     assert select_commits(repo, 5, original) == [original]
+
+
+@pytest.mark.parametrize("changed", [
+    {"commit": "another-revision"}, {"budget_seconds": 60},
+    {"strategy": "random"}, {"repo": "another-repository"},
+    {"outcomes_path": "changed.json"},
+])
+def test_execution_rejects_explicitly_changed_plan_inputs_before_queueing(workspace, changed):
+    client, queue = workspace
+    config = web.JobRequest(action="recommend", repo="example", budget_seconds=30).model_dump()
+    queue.jobs["saved"] = {
+        "id": "saved", "status": "completed", "action": "recommend", "config": config,
+        "result": {"recommendation": {"selected_tests": []}},
+        "context": {"repo": "/resolved/example", "requested_repo": "example",
+                    "requested_commit": "HEAD", "commit_sha": "a" * 40},
+    }
+    response = client.post("/api/jobs", json={"action": "execute", "plan_job_id": "saved", **changed})
+    assert response.status_code == 422
+    assert "new test plan" in response.json()["detail"]
+    assert list(queue.jobs) == ["saved"]
+
+
+def test_corrupt_optional_summary_does_not_take_down_workspace(workspace, tmp_path, monkeypatch):
+    client, _ = workspace
+    monkeypatch.setattr(web, "DATASETS_DIR", tmp_path)
+    (tmp_path / "swe-bench-expanded.summary.json").write_text("[]", encoding="utf-8")
+    response = client.get("/api/workspace")
+    assert response.status_code == 200
+    assert response.json()["dataset_summary"] == {}
+    assert response.json()["warnings"]
+
+
+def test_collection_forwards_install_command_to_parent_coverage(workspace, tmp_path, monkeypatch):
+    client, queue = workspace
+    repo = make_repository(tmp_path)
+    command(["git", "commit", "--allow-empty", "-m", "second revision"], repo)
+    collected = []
+
+    def fake_command(job, args, stage, timeout=1800, allowed=(0,)):
+        output = __import__("pathlib").Path(args[args.index("--output") + 1])
+        if args[0] == "analyse":
+            from changeguard.cli import analyse
+            output.write_text(json.dumps(analyse(str(repo), "HEAD", 1)), encoding="utf-8")
+        else:
+            collected.append(args)
+            output.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(queue, "command", fake_command)
+    response = client.post("/api/jobs", json={"action": "collect", "repo": str(repo), "install_command": "-m pip install custom-extra"})
+    job = wait(client, response.json()["id"])
+    coverage = next(args for args in collected if args[0] == "collect-coverage")
+    assert coverage[coverage.index("--install-command") + 1] == "-m pip install custom-extra"
+    assert job["status"] == "partial"
+
+
+def test_invalid_persisted_json_shapes_do_not_break_job_startup(tmp_path):
+    for name, content in {"array": "[]", "mismatch": '{"id":"other","status":"running"}', "old": '{"id":"old","status":"running"}'}.items():
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "job.json").write_text(content, encoding="utf-8")
+    queue = JobQueue(tmp_path)
+    try:
+        assert list(queue.jobs) == ["old"]
+        restored = queue.snapshot("old")
+        assert restored["status"] == "interrupted"
+        assert isinstance(restored["created_at"], str)
+    finally:
+        queue.executor.shutdown()
+
+
+@pytest.mark.parametrize("stop,comparison", [
+    ("remaining_tests_do_not_fit_conservative_estimates", {}),
+    ("plan_completed", {"comparison_valid": False}),
+])
+def test_incomplete_execution_or_invalid_comparison_is_partial(workspace, monkeypatch, stop, comparison):
+    client, queue = workspace
+    config = web.JobRequest(action="recommend", repo="example", budget_seconds=30).model_dump()
+    queue.jobs["saved"] = {
+        "id": "saved", "status": "completed", "action": "recommend", "config": config,
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "result": {"recommendation": {"selected_tests": []}},
+        "context": {"repo": "/resolved/example", "requested_repo": "example",
+                    "requested_commit": "HEAD", "commit_sha": "a" * 40},
+    }
+
+    def command(job, args, *rest, **kwargs):
+        output = __import__("pathlib").Path(args[args.index("--output") + 1])
+        output.write_text(json.dumps({"selected_run": {"stop_reason": stop}, "comparison": comparison}), encoding="utf-8")
+
+    monkeypatch.setattr(queue, "command", command)
+    response = client.post("/api/jobs", json={"action": "execute", "plan_job_id": "saved"})
+    assert response.status_code == 202
+    assert wait(client, response.json()["id"])["status"] == "partial"

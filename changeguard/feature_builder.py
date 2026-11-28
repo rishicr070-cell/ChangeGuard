@@ -14,9 +14,8 @@ from statistics import mean
 from typing import Any
 
 from .change_analyser import build_change_report
-from .dependency_analyser import build_dependency_graph
 from .git_analyser import commit_details, history, resolve_commit
-from .test_discovery import discover
+from .utils import run_command
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -83,6 +82,7 @@ def _outcomes_by_test_file(
     normalised: dict[str, dict[str, dict[str, Any]]] = {}
     for sha, outcomes in raw_outcomes.items():
         aggregate: dict[str, dict[str, Any]] = {}
+        errored: set[str] = set()
         for raw_name, record in outcomes.items():
             base = raw_name.split("::", maxsplit=1)[0].replace("\\", "/")
             candidates = [base]
@@ -92,6 +92,11 @@ def _outcomes_by_test_file(
                 candidates.extend("/".join(parts[:end]) + ".py" for end in range(len(parts)-1, 0, -1))
             test_file = next((candidate for candidate in candidates if candidate in known), None)
             if test_file is None:
+                continue
+            if record.get("outcome") == "error":
+                errored.add(test_file)
+                aggregate.pop(test_file, None)
+            if test_file in errored or record.get("outcome") not in {"passed", "failed"}:
                 continue
             current = aggregate.setdefault(test_file, {"outcome": "passed", "duration_seconds": 0.0})
             if str(record.get("outcome")) == "failed":
@@ -135,12 +140,16 @@ def build_historical_dataset(
     validation_ratio: float = 0.2,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Construct commit-test rows in time order without using future information."""
-    sources, tests = discover(repo_path)
-    graph = build_dependency_graph(repo_path)
-    commits = list(reversed(history(repo_path, history_limit)))
-    commit_shas = [str(item["sha"]) for item in commits]
+    from .git_snapshot import python_snapshot
+
+    if not isinstance(history_limit, int) or history_limit < 1:
+        raise ValueError("Dataset history limit must be a positive integer")
+    commit_shas = list(reversed(run_command(
+        ["git", "rev-list", "--first-parent", f"--max-count={history_limit}", "HEAD"], cwd=repo_path
+    ).splitlines()))
+    commits = [{"sha": sha} for sha in commit_shas]
     split_by_sha = temporal_split(commit_shas, train_ratio, validation_ratio)
-    outcomes = _outcomes_by_test_file(load_outcomes(outcomes_path), tests)
+    raw_outcomes = load_outcomes(outcomes_path)
     coverage_mapping = load_coverage_mapping(coverage_path)
 
     cochange_counts: dict[tuple[str, str], int] = defaultdict(int)
@@ -149,9 +158,13 @@ def build_historical_dataset(
     test_duration_history: dict[str, list[float]] = defaultdict(list)
     failed_contexts: dict[str, list[tuple[set[str], set[str]]]] = defaultdict(list)
     rows: list[dict[str, Any]] = []
+    observed_tests: set[str] = set()
 
     for commit_index, entry in enumerate(commits):
         sha = str(entry["sha"])
+        sources, tests, graph = python_snapshot(repo_path, sha)
+        observed_tests.update(tests)
+        outcomes = _outcomes_by_test_file({sha: raw_outcomes.get(sha, {})}, tests)
         details = commit_details(repo_path, sha)
         change = build_change_report(repo_path, sha, sources, tests, graph)
         changed_files = [record["path"] for record in change["changed_files"]]
@@ -228,7 +241,8 @@ def build_historical_dataset(
         "schema_version": "dataset-v1",
         "repository": str(repo_path),
         "history_commit_count": len(commits),
-        "test_file_count": len(tests),
+        "test_file_count": len(observed_tests),
+        "history_scope": "first_parent_ancestry",
         "row_count": len(rows),
         "labelled_row_count": labelled_rows,
         "coverage_populated_row_count": coverage_populated,

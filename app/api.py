@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +16,8 @@ from pydantic import BaseModel, Field
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from changeguard.config import PROJECT_ROOT, REPORTS_DIR
+from changeguard.config import MODELS_DIR, PROJECT_ROOT, REPORTS_DIR
+from changeguard.runner import stop_process_tree
 
 app = FastAPI(
     title="ChangeGuard API",
@@ -35,7 +37,7 @@ app.add_middleware(
 class AnalyseRequest(BaseModel):
     repo: str
     commit: str = "HEAD"
-    history_limit: int = 50
+    history_limit: int = Field(default=50, ge=1)
 
 
 class ChangeReportRequest(BaseModel):
@@ -45,26 +47,28 @@ class ChangeReportRequest(BaseModel):
 
 class BuildDatasetRequest(BaseModel):
     repo: str
-    history_limit: int = 50
+    history_limit: int = Field(default=50, ge=1)
     outcomes_path: str | None = None
     coverage_path: str | None = None
 
 
 class CollectOutcomesRequest(BaseModel):
     repo: str
-    history_limit: int = 10
+    commit: str = "HEAD"
+    history_limit: int = Field(default=10, ge=1)
     output_path: str
     install_command: str = "-m pip install -e . pytest"
     test_command: str = "-m pytest"
-    timeout: int = 900
+    timeout: int = Field(default=900, gt=0)
 
 
 class CollectCoverageRequest(BaseModel):
     repo: str
     commit: str = "HEAD"
     output_path: str
+    install_command: str | None = None
     test_command: str = "-m pytest"
-    timeout: int = 900
+    timeout: int = Field(default=900, gt=0)
     per_test: bool = True
 
 
@@ -72,7 +76,7 @@ class RecommendRequest(BaseModel):
     repo: str
     commit: str = "HEAD"
     budget_seconds: float = Field(ge=0, allow_inf_nan=False)
-    strategy: str = "hybrid"
+    strategy: Literal["hybrid", "risk_aware", "top_k", "random", "dependency_only", "coverage_only", "history_only"] = "hybrid"
     top_k: int = Field(default=10, ge=1)
     min_risk: float = Field(default=.05, ge=0, le=1, allow_inf_nan=False)
     unknown_duration_seconds: float = Field(default=10., gt=0, allow_inf_nan=False)
@@ -82,7 +86,7 @@ class RecommendRequest(BaseModel):
     dataset_path: str | None = None
     coverage_path: str | None = None
     outcomes_path: str | None = None
-    model_dir: str = str(PROJECT_ROOT / "models")
+    model_dir: str = str(MODELS_DIR)
 
 
 class TrainRequest(BaseModel):
@@ -95,18 +99,18 @@ class CrossProjectTrainRequest(BaseModel):
 
 class CalibratedTrainRequest(BaseModel):
     dataset_path: str
-    method: str = "isotonic"
+    method: Literal["isotonic", "platt"] = "isotonic"
     cv: int | None = None
 
 
 class CalibratedEvalRequest(BaseModel):
     dataset_path: str
-    method: str = "isotonic"
+    method: Literal["isotonic", "platt"] = "isotonic"
 
 
 class SweBenchDownloadRequest(BaseModel):
     output_path: str
-    limit_per_repository: int = 5
+    limit_per_repository: int = Field(default=5, ge=1)
 
 
 class SweBenchBuildRequest(BaseModel):
@@ -115,16 +119,25 @@ class SweBenchBuildRequest(BaseModel):
 
 
 def run_cli_command(args: list[str]) -> tuple[int, str, str]:
-    """Run a ChangeGuard CLI command."""
+    """Run a CLI child with UTF-8 output and bounded process-tree lifetime."""
     cmd = [sys.executable, "-m", "changeguard.cli"] + args
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        timeout=600,
-        cwd=PROJECT_ROOT,
-    )
-    return result.returncode, result.stdout, result.stderr
+    try:
+        process = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", cwd=PROJECT_ROOT,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            start_new_session=os.name != "nt",
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
+        )
+    except OSError as exc:
+        raise HTTPException(503, f"Could not start CLI: {exc}") from exc
+    try:
+        stdout, stderr = process.communicate(timeout=600)
+    except subprocess.TimeoutExpired as exc:
+        stop_process_tree(process)
+        process.communicate()
+        raise HTTPException(504, "CLI exceeded the 600-second request timeout; process tree stopped") from exc
+    return process.returncode, stdout, stderr
 
 
 def json_or_message(stdout: str) -> dict[str, Any]:
@@ -142,7 +155,7 @@ def error_detail(stdout: str, stderr: str) -> str:
 
 
 @app.get("/")
-async def root():
+def root():
     return {
         "name": "ChangeGuard API",
         "version": "0.5.0",
@@ -152,7 +165,7 @@ async def root():
 
 
 @app.post("/analyse")
-async def analyse(request: AnalyseRequest):
+def analyse(request: AnalyseRequest):
     """Analyse a repository without running tests."""
     code, stdout, stderr = run_cli_command([
         "analyse",
@@ -166,7 +179,7 @@ async def analyse(request: AnalyseRequest):
 
 
 @app.post("/change-report")
-async def change_report(request: ChangeReportRequest):
+def change_report(request: ChangeReportRequest):
     """Generate change-aware impact report for a commit."""
     code, stdout, stderr = run_cli_command([
         "change-report",
@@ -179,7 +192,7 @@ async def change_report(request: ChangeReportRequest):
 
 
 @app.post("/build-dataset")
-async def build_dataset(request: BuildDatasetRequest):
+def build_dataset(request: BuildDatasetRequest):
     """Build historical commit-test dataset."""
     args = [
         "build-dataset",
@@ -198,11 +211,12 @@ async def build_dataset(request: BuildDatasetRequest):
 
 
 @app.post("/collect-outcomes")
-async def collect_outcomes(request: CollectOutcomesRequest):
+def collect_outcomes(request: CollectOutcomesRequest):
     """Collect historical pytest outcomes."""
     code, stdout, stderr = run_cli_command([
         "collect-outcomes",
         "--repo", request.repo,
+        "--commit", request.commit,
         "--history-limit", str(request.history_limit),
         "--output", request.output_path,
         "--install-command", request.install_command,
@@ -215,7 +229,7 @@ async def collect_outcomes(request: CollectOutcomesRequest):
 
 
 @app.post("/collect-coverage")
-async def collect_coverage(request: CollectCoverageRequest):
+def collect_coverage(request: CollectCoverageRequest):
     """Collect per-test coverage mappings."""
     args = [
         "collect-coverage",
@@ -227,6 +241,8 @@ async def collect_coverage(request: CollectCoverageRequest):
     ]
     if not request.per_test:
         args.append("--no-per-test")
+    if request.install_command:
+        args.extend(["--install-command", request.install_command])
     code, stdout, stderr = run_cli_command(args)
     if code != 0:
         raise HTTPException(status_code=400, detail=error_detail(stdout, stderr))
@@ -234,7 +250,7 @@ async def collect_coverage(request: CollectCoverageRequest):
 
 
 @app.post("/recommend")
-async def recommend(request: RecommendRequest):
+def recommend(request: RecommendRequest):
     """Recommend tests within a CI time budget."""
     args = [
         "recommend",
@@ -264,7 +280,7 @@ async def recommend(request: RecommendRequest):
 
 
 @app.post("/train")
-async def train(request: TrainRequest):
+def train(request: TrainRequest):
     """Train baseline classifiers."""
     code, stdout, stderr = run_cli_command([
         "train",
@@ -276,7 +292,7 @@ async def train(request: TrainRequest):
 
 
 @app.post("/train-cross-project")
-async def train_cross_project(request: CrossProjectTrainRequest):
+def train_cross_project(request: CrossProjectTrainRequest):
     """Cross-project leave-one-repo-out evaluation."""
     code, stdout, stderr = run_cli_command([
         "train-cross-project",
@@ -288,7 +304,7 @@ async def train_cross_project(request: CrossProjectTrainRequest):
 
 
 @app.post("/train-calibrated")
-async def train_calibrated(request: CalibratedTrainRequest):
+def train_calibrated(request: CalibratedTrainRequest):
     """Train models with probability calibration."""
     args = [
         "train-calibrated",
@@ -304,7 +320,7 @@ async def train_calibrated(request: CalibratedTrainRequest):
 
 
 @app.post("/evaluate-calibrated")
-async def evaluate_calibrated(request: CalibratedEvalRequest):
+def evaluate_calibrated(request: CalibratedEvalRequest):
     """Cross-project evaluation with calibrated models."""
     code, stdout, stderr = run_cli_command([
         "evaluate-calibrated",
@@ -317,7 +333,7 @@ async def evaluate_calibrated(request: CalibratedEvalRequest):
 
 
 @app.post("/download-swe-bench-lite")
-async def download_swe_bench_lite(request: SweBenchDownloadRequest):
+def download_swe_bench_lite(request: SweBenchDownloadRequest):
     """Download SWE-bench Lite dataset."""
     code, stdout, stderr = run_cli_command([
         "download-swe-bench-lite",
@@ -330,7 +346,7 @@ async def download_swe_bench_lite(request: SweBenchDownloadRequest):
 
 
 @app.post("/build-swe-bench-dataset")
-async def build_swe_bench_dataset(request: SweBenchBuildRequest):
+def build_swe_bench_dataset(request: SweBenchBuildRequest):
     """Build SWE-bench supervised dataset."""
     code, stdout, stderr = run_cli_command([
         "build-swe-bench-dataset",
@@ -343,10 +359,12 @@ async def build_swe_bench_dataset(request: SweBenchBuildRequest):
 
 
 @app.get("/reports")
-async def list_reports():
+def list_reports():
     """List available reports."""
     reports = []
     for f in REPORTS_DIR.glob("*.json"):
+        if not f.is_file():
+            continue
         reports.append({
             "name": f.name,
             "path": str(f),
@@ -356,21 +374,24 @@ async def list_reports():
 
 
 @app.get("/reports/{report_name}")
-async def get_report(report_name: str):
+def get_report(report_name: str):
     """Get a specific report."""
     report_path = REPORTS_DIR / report_name
-    if not report_path.exists():
+    report_path = report_path.resolve()
+    if not report_path.is_relative_to(REPORTS_DIR.resolve()) or report_path.suffix != ".json" or not report_path.is_file():
         raise HTTPException(status_code=404, detail="Report not found")
-    with open(report_path) as f:
-        return json.load(f)
+    try:
+        return json.loads(report_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise HTTPException(422, f"Cannot read report: {exc}") from exc
 
 
 @app.get("/models")
-async def list_models():
+def list_models():
     """List available model artifacts."""
-    models_dir = PROJECT_ROOT / "models"
+    models_dir = MODELS_DIR
     models = []
-    for f in models_dir.glob("*.joblib"):
+    for f in models_dir.rglob("*.joblib"):
         models.append({
             "name": f.name,
             "path": str(f),
@@ -381,4 +402,4 @@ async def list_models():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8000)

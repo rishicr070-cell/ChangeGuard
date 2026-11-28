@@ -7,6 +7,7 @@ and test commands only when invoked with the CLI's ``collect-outcomes`` command.
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .git_analyser import history
+from .runner import execute_process
 from .utils import ChangeGuardError, run_command
 
 
@@ -30,9 +32,9 @@ def parse_junit_xml(path: Path) -> dict[str, dict[str, Any]]:
         classname = case.attrib.get("classname", "")
         name = case.attrib.get("name", "")
         test_id = f"{classname}::{name}" if classname else name
-        failed = case.find("failure") is not None or case.find("error") is not None
+        state = "skipped" if case.find("skipped") is not None else "error" if case.find("error") is not None else "failed" if case.find("failure") is not None else "passed"
         outcomes[test_id] = {
-            "outcome": "failed" if failed else "passed",
+            "outcome": state,
             "duration_seconds": round(float(case.attrib.get("time", "0")), 6),
         }
     return outcomes
@@ -65,10 +67,11 @@ def _python_in_venv(venv_path: Path) -> Path:
 
 
 def _run(args: list[str], cwd: Path, timeout_seconds: int) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        args, cwd=cwd, text=True, encoding="utf-8", errors="replace", capture_output=True,
-        timeout=timeout_seconds, check=False,
-    )
+    with tempfile.TemporaryDirectory(prefix="changeguard-outcome-process-") as directory:
+        result = execute_process(args, cwd, timeout_seconds, Path(directory) / "process.log")
+    if result["timed_out"]:
+        raise ChangeGuardError(f"Outcome command exceeded {timeout_seconds}s; process tree stopped. {result['log_tail']}")
+    return subprocess.CompletedProcess(args, result["exit_code"], result["log_tail"], "")
 
 
 def collect_outcomes(
@@ -107,13 +110,13 @@ def collect_outcomes(
                 print(f"[outcomes {index}/{len(commits)}] Creating venv & installing dependencies...", flush=True)
                 create = _run([sys.executable, "-m", "venv", str(venv)], worktree, timeout_seconds)
                 if create.returncode != 0:
-                    raise ChangeGuardError(create.stderr[-2000:] or "virtual environment creation failed")
+                    raise ChangeGuardError((create.stderr or create.stdout)[-2000:] or "virtual environment creation failed")
                 python = _python_in_venv(venv)
-                install = _run([str(python), *install_command.split()], worktree, timeout_seconds)
+                install = _run([str(python), *shlex.split(install_command)], worktree, timeout_seconds)
                 if install.returncode != 0:
-                    raise ChangeGuardError(install.stderr[-2000:] or "dependency installation failed")
+                    raise ChangeGuardError((install.stderr or install.stdout)[-2000:] or "dependency installation failed")
                 junit = worktree / "changeguard-junit.xml"
-                test_args = [str(python), *test_command.split(), f"--junitxml={junit}"]
+                test_args = [str(python), *shlex.split(test_command), f"--junitxml={junit}"]
                 print(f"[outcomes {index}/{len(commits)}] Running pytest...", flush=True)
                 started = time.perf_counter()
                 tests = _run(test_args, worktree, timeout_seconds)
@@ -123,6 +126,8 @@ def collect_outcomes(
                 collected = parse_junit_xml(junit)
                 if not collected:
                     raise ChangeGuardError((tests.stderr or tests.stdout)[-2000:] or "pytest produced no JUnit test cases")
+                if any(record["outcome"] == "error" for record in collected.values()):
+                    raise ChangeGuardError("pytest reported setup/teardown errors; this run cannot supply training labels")
                 results[sha] = collected
                 output_path.write_text(json.dumps(results, indent=2, sort_keys=True), encoding="utf-8")
                 summary["completed_commits"].append({"sha": sha, "test_count": len(collected), "pytest_exit_code": tests.returncode, "wall_time_seconds": wall_time})

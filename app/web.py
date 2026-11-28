@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from changeguard.config import DATASETS_DIR, MODELS_DIR, PROJECT_ROOT, REPORTS_DIR, REPOSITORIES_DIR
 
@@ -63,6 +63,12 @@ class JobRequest(BaseModel):
     history_limit: int = Field(default=3, ge=1, le=100)
     calibration_method: Literal["platt", "isotonic"] = "platt"
 
+    @field_validator("repo", "commit")
+    @classmethod
+    def normalize_reference(cls, value, info):
+        value = value.strip()
+        return value or ("HEAD" if info.field_name == "commit" else "")
+
 
 def safe_report(relative):
     path = (REPORTS_DIR / relative).resolve()
@@ -107,7 +113,14 @@ def workspace():
         for p in sorted(DATASETS_DIR.glob("*.csv"))
     ]
     summary_path = DATASETS_DIR / "swe-bench-expanded.summary.json"
-    summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+    warnings = []
+    try:
+        summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+        if not isinstance(summary, dict):
+            raise ValueError("Dataset summary must contain a JSON object")
+    except (ValueError, OSError) as exc:
+        summary = {}
+        warnings.append(f"Dataset summary could not be read: {exc}")
     return {
         "repositories": repositories,
         "models": models,
@@ -115,6 +128,7 @@ def workspace():
         "dataset_summary": summary,
         "default_model_dir": str(DEFAULT_MODELS),
         "project_root": str(PROJECT_ROOT),
+        "warnings": warnings,
     }
 
 
@@ -122,8 +136,29 @@ def workspace():
 def create_job(request: JobRequest):
     if request.action in {"analyse", "recommend", "collect"} and not request.repo.strip():
         raise HTTPException(422, "A repository is required")
-    if request.action == "execute" and request.plan_job_id not in queue.jobs:
-        raise HTTPException(422, "A saved test plan is required")
+    if request.action == "execute":
+        try:
+            plan = queue.snapshot(request.plan_job_id)
+        except KeyError as exc:
+            raise HTTPException(422, "A saved test plan is required") from exc
+        if plan["status"] != "completed" or "recommendation" not in plan["result"]:
+            raise HTTPException(422, "Choose a completed test plan before execution")
+        context = plan.get("context") or {}
+        if not all(key in context for key in ("repo", "requested_repo", "requested_commit", "commit_sha")):
+            raise HTTPException(422, "Saved plan context is incomplete; build a new test plan")
+        if request.repo and request.repo not in {context["repo"], context["requested_repo"]}:
+            raise HTTPException(422, "Repository changed; build a new test plan")
+        if "commit" in request.model_fields_set and request.commit not in {
+            context["requested_commit"], context["commit_sha"]
+        }:
+            raise HTTPException(422, "Revision changed; build a new test plan")
+        for key in (
+            "budget_seconds", "strategy", "model_dir", "model_name", "dataset_path",
+            "coverage_path", "outcomes_path", "top_k", "min_risk",
+            "unknown_duration_seconds", "allow_cold_start",
+        ):
+            if key in request.model_fields_set and getattr(request, key) != plan["config"].get(key):
+                raise HTTPException(422, f"{key} changed; build a new test plan")
     if request.action in {"train", "evaluate"} and not Path(request.dataset_path).is_file():
         raise HTTPException(422, "Choose an existing labelled dataset")
     ident = queue.submit(request.model_dump())

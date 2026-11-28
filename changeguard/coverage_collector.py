@@ -8,6 +8,7 @@ It is deliberately opt-in and only runs when invoked via the CLI.
 from __future__ import annotations
 
 import json
+import math
 import os
 import shlex
 import subprocess
@@ -251,6 +252,8 @@ def collect_coverage(
         Dict with coverage mappings, durations, and metadata.
     """
     sha = resolve_commit(repo_path, revision)
+    if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise ValueError("Coverage timeout must be finite and positive")
     repository_git_dir = run_command(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo_path).strip()
     # Run exactly the requested revision, never the caller's dirty working tree.
     original_repo = repo_path
@@ -274,15 +277,24 @@ def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds,
     if not tests:
         raise ValueError("No pytest test files discovered; no coverage collected.")
     venv_path = temporary_root / "venv"
-    run_command([sys.executable, "-m", "venv", str(venv_path)], cwd=repo_path)
+
+    def setup(args, name):
+        result = execute_process(args, repo_path, timeout_seconds, temporary_root / f"{name}.log")
+        if result["timed_out"] or result["exit_code"]:
+            raise ChangeGuardError(f"Coverage {name} failed or timed out: {result['log_tail']}")
+
+    setup([sys.executable, "-m", "venv", str(venv_path)], "venv")
     python = _python_in_venv(venv_path)
-    run_command([str(python), "-m", "pip", "install", "-q", "pytest", "pytest-cov", "coverage"], cwd=repo_path)
+    setup([str(python), "-m", "pip", "install", "-q", "pytest", "pytest-cov", "coverage"], "coverage-dependencies")
     if install_command:
-        run_command([str(python), *shlex.split(install_command)], cwd=repo_path)
+        command = shlex.split(install_command)
+        if command == ["-m", "pip", "install", "-e", ".", "pytest"] and not any((repo_path / name).exists() for name in ("pyproject.toml", "setup.py")):
+            command = ["-m", "pip", "install", "pytest"]
+        setup([str(python), *command], "target-dependencies")
     if (repo_path / "pyproject.toml").exists() or (repo_path / "setup.py").exists():
         # A package installation failure is a collection failure, not evidence
         # that tests did not cover the changed code.
-        run_command([str(python), "-m", "pip", "install", "-e", ".", "--no-deps", "--quiet"], cwd=repo_path)
+        setup([str(python), "-m", "pip", "install", "-e", ".", "--no-deps", "--quiet"], "source-installation")
     # Contexts preserve attribution in a single run and respect custom pytest
     # arguments, avoiding one full Python startup per test file.
     covered_lines, durations, _ = _run_with_coverage(

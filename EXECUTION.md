@@ -75,6 +75,10 @@ that the environment is reused rather than an isolated venv.
 
 The web workspace's Execution view invokes the same CLI and runner using a
 saved plan. Backend validation prevents stale or incompatible plans from running.
+Explicit request changes to revision, budget or selection evidence are rejected
+before queueing. Omitted selection fields use the approved plan rather than
+silently replacing it with request defaults. Incomplete execution and invalid
+full-suite comparisons are marked partial in the workspace.
 
 ## Verification
 

@@ -469,7 +469,7 @@ Example request body:
 
 Poll the returned job ID's route. Training/evaluation need an existing labelled dataset path; execution needs a saved plan job ID. OpenAPI and `JobRequest` describe every request field and bound.
 
-The optional direct compatibility server starts with `uvicorn app.api:app --host 127.0.0.1 --port 8000`. Its routes are `/analyse`, `/change-report`, `/build-dataset`, `/collect-outcomes`, `/collect-coverage`, `/recommend`, `/train`, `/train-cross-project`, `/train-calibrated`, `/evaluate-calibrated`, `/download-swe-bench-lite`, `/build-swe-bench-dataset`, `/reports`, `/reports/{report_name}`, and `/models`. Consult its own `/docs`; these are distinct from the workspace job API.
+The optional direct compatibility server starts with `uvicorn app.api:app --host 127.0.0.1 --port 8000`. Its routes are `/analyse`, `/change-report`, `/build-dataset`, `/collect-outcomes`, `/collect-coverage`, `/recommend`, `/train`, `/train-cross-project`, `/train-calibrated`, `/evaluate-calibrated`, `/download-swe-bench-lite`, `/build-swe-bench-dataset`, `/reports`, `/reports/{report_name}`, and `/models`. Consult its own `/docs`; these are distinct from the workspace job API. Blocking CLI calls run in worker threads, with a 600-second request cap and process-tree cleanup on timeout. Prefer workspace jobs for long collection/training tasks.
 
 ## Configuration and storage
 
@@ -676,6 +676,7 @@ Research directions include diverse independently held-out natural failures, rep
 | Document | Scope |
 |---|---|
 | [FRONTEND.md](FRONTEND.md) | Workspace behavior and communication |
+| [CODE_REVIEW.md](CODE_REVIEW.md) | Request connections, confirmed corrections and verification scope |
 | [TEST_SELECTION.md](TEST_SELECTION.md) | Ranking, costs and safeguards |
 | [MODEL_TRAINING.md](MODEL_TRAINING.md) | Models, calibration and inference |
 | [DATASETS.md](DATASETS.md) | Data sources, collection and labels |

@@ -36,12 +36,28 @@ class JobQueue:
         for path in self.directory.glob("*/job.json"):
             try:
                 job = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(job, dict) or job.get("id") != path.parent.name:
+                    continue
+                if job.get("status") not in {
+                    "queued", "running", "cancelling", "completed", "partial",
+                    "failed", "cancelled", "interrupted",
+                }:
+                    continue
+                if not isinstance(job.get("config", {}), dict) or not isinstance(job.get("result", {}), dict):
+                    continue
+                for key, value in {
+                    "created_at": now(), "action": "unknown", "config": {}, "result": {},
+                    "stage": "Restored job", "error": None,
+                }.items():
+                    job.setdefault(key, value)
+                if not isinstance(job["created_at"], str):
+                    continue
                 if job["status"] in {"queued", "running", "cancelling"}:
                     job.update(
                         status="interrupted", error="Server restarted before this job finished."
                     )
                 self.jobs[job["id"]] = job
-            except (ValueError, KeyError):
+            except (OSError, ValueError, KeyError, TypeError):
                 continue
 
     def save(self, job):
@@ -57,9 +73,12 @@ class JobQueue:
                 raise KeyError(ident)
             job = json.loads(json.dumps(self.jobs[ident]))
         log = self.directory / ident / "run.log"
-        job["log"] = (
-            log.read_text(encoding="utf-8", errors="replace")[-24000:] if log.exists() else ""
-        )
+        try:
+            with log.open("rb") as stream:
+                stream.seek(max(0, stream.seek(0, 2) - 96000))
+                job["log"] = stream.read().decode("utf-8", errors="replace")[-24000:]
+        except FileNotFoundError:
+            job["log"] = ""
         return job
 
     def submit(self, config):
@@ -263,6 +282,8 @@ class JobQueue:
                                     repo,
                                     "--commit",
                                     parent,
+                                    "--install-command",
+                                    config["install_command"],
                                     "--test-command",
                                     config["test_command"],
                                     "--timeout",
@@ -356,9 +377,10 @@ class JobQueue:
                         "Execution stopped before producing a report; inspect the log"
                     )
                 job["result"]["execution"] = load("execution.json")
+                execution = job["result"]["execution"]
                 if (
-                    job["result"]["execution"]["selected_run"]["stop_reason"]
-                    == "pytest_infrastructure_or_collection_error"
+                    execution["selected_run"]["stop_reason"] != "plan_completed"
+                    or execution.get("comparison", {}).get("comparison_valid") is False
                 ):
                     job["status"] = "partial"
             elif action in {"train", "evaluate"}:

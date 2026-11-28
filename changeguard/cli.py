@@ -21,12 +21,12 @@ from .config import (
 from .config_manager import ChangeGuardConfig, load_config, reset_active, set_active
 from .coverage_collector import collect_coverage
 from .dependency_analyser import (
-    build_dependency_graph,
     direct_test_relationships,
     infer_test_relationships,
 )
 from .feature_builder import build_historical_dataset, write_dataset
-from .git_analyser import commit_details, history
+from .git_analyser import commit_details, history, resolve_commit
+from .git_snapshot import python_snapshot
 from .model import (
     evaluate_cross_project_with_calibration,
     train_and_compare,
@@ -36,30 +36,30 @@ from .model import (
 from .outcome_collector import collect_outcomes
 from .repo_analyser import open_repository
 from .selector import STRATEGIES, recommend_tests
-from .test_discovery import discover
 from .utils import ChangeGuardError, stable_id, write_json
 
 
 def analyse(repo: str, commit: str, history_limit: int) -> dict[str, object]:
     repository = open_repository(repo)
-    sources, tests = discover(repository.path)
-    graph = build_dependency_graph(repository.path)
+    sha = resolve_commit(repository.path, commit)
+    sources, tests, graph = python_snapshot(repository.path, sha)
     coverage_file = repository.path / ".coverage"
     report = {
         "report_version": "repository-analysis-v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "repository": {"path": str(repository.path), "source": repository.source, "cloned_this_run": repository.cloned},
-        "commit": commit_details(repository.path, commit),
+        "commit": commit_details(repository.path, sha),
         "discovery": {"source_files": sources, "test_files": tests, "source_file_count": len(sources), "test_file_count": len(tests)},
         "dependency_graph": graph,
         "direct_test_relationships": direct_test_relationships(tests, graph),
         "source_to_test_relationships": infer_test_relationships(sources, tests, graph),
         "coverage_evidence": {
-            "available": coverage_file.exists(),
+            "available": False,
+            "raw_file_present": coverage_file.exists(),
             "path": str(coverage_file) if coverage_file.exists() else None,
-            "note": "This inspection does not collect coverage mappings or execute target tests.",
+            "note": "This inspection does not collect or validate coverage mappings. A raw coverage file is not revision-validated evidence; no target tests were run.",
         },
-        "history": history(repository.path, history_limit),
+        "history": history(repository.path, history_limit, sha),
         "limitations": [
             "Static import analysis is best effort and does not resolve dynamic imports.",
             "No tests were run and no historical test outcomes were inferred.",
@@ -114,6 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     coverage_parser.add_argument("--repo", required=True, help="Local Git repository path or public Git URL")
     coverage_parser.add_argument("--commit", default="HEAD", help="Commit SHA or revision to inspect (default: HEAD)")
     coverage_parser.add_argument("--output", required=True, type=Path, help="Coverage mapping JSON destination")
+    coverage_parser.add_argument("--install-command", default=None, help="Arguments after venv Python used to install target dependencies")
     coverage_parser.add_argument("--test-command", default=None, help="Arguments after venv Python used to run pytest")
     coverage_parser.add_argument("--timeout", type=int, default=900, help="Timeout in seconds for test command")
     coverage_parser.add_argument("--per-test", action="store_true", default=True, help="Legacy compatibility flag; collection always uses per-test execution contexts in one run")
@@ -215,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         if budget is not None and not config.budget.min_budget_seconds <= budget <= config.budget.max_budget_seconds:
             raise ValueError("Budget is outside the configured minimum/maximum")
         return _execute(args)
-    except (ChangeGuardError, ValueError) as exc:
+    except (ChangeGuardError, ValueError, OSError) as exc:
         print(f"ChangeGuard error: {exc}")
         return 2
     finally:
@@ -243,8 +244,9 @@ def _execute(args) -> int:
             report = analyse(args.repo, args.commit, args.history_limit)
         elif args.command == "change-report":
             repository = open_repository(args.repo)
-            sources, tests = discover(repository.path)
-            report = build_change_report(repository.path, args.commit, sources, tests, build_dependency_graph(repository.path))
+            sha = resolve_commit(repository.path, args.commit)
+            sources, tests, graph = python_snapshot(repository.path, sha)
+            report = build_change_report(repository.path, sha, sources, tests, graph)
         elif args.command == "build-dataset":
             repository = open_repository(args.repo)
             rows, summary = build_historical_dataset(repository.path, args.history_limit, args.outcomes, args.coverage)
@@ -262,7 +264,7 @@ def _execute(args) -> int:
             return 0
         elif args.command == "collect-coverage":
             repository = open_repository(args.repo)
-            report = collect_coverage(repository.path, args.commit, args.test_command, args.timeout, args.per_test)
+            report = collect_coverage(repository.path, args.commit, args.test_command, args.timeout, args.per_test, args.install_command)
             output_path = args.output
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
@@ -379,7 +381,7 @@ def _execute(args) -> int:
                 return 0
         else:
             report = train_and_compare(args.dataset, MODELS_DIR, REPORTS_DIR)
-    except (ChangeGuardError, ValueError) as exc:
+    except (ChangeGuardError, ValueError, OSError) as exc:
         print(f"ChangeGuard error: {exc}")
         return 2
     if getattr(args, "output", None):
