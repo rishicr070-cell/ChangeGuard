@@ -74,6 +74,12 @@ A CPU is sufficient for the standard application and tabular models. Optional ne
 
 ### Install and launch
 
+On Windows, double-click **`Start_ChangeGuard.bat`** in the project folder to
+start the frontend/backend and open the browser automatically. Keep its console
+open; press Ctrl+C to stop. It uses `.venv` when available, installs missing
+dependencies on first startup, and reopens an already-running workspace.
+For another port, run `Start_ChangeGuard.bat --port 8502`.
+
 ```powershell
 git clone https://github.com/rishicr070-cell/ChangeGuard.git
 cd ChangeGuard
