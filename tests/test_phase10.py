@@ -106,6 +106,7 @@ def test_manifest_rejects_mutable_duplicate_and_invalid_studies():
 
 def test_real_final_study_preserves_missing_methods_and_exports_actual_results(tmp_path):
     repo = make_repository(tmp_path)
+    (repo / "tests/conftest.py").write_text("# A collection helper, not a test file.\n", encoding="utf-8")
     (repo / "src/maths.py").write_text("def add(a, b):\n    return b + a\n", encoding="utf-8")
     command(["git", "add", "."], repo)
     command(["git", "commit", "-m", "source change"], repo)
@@ -134,6 +135,7 @@ def test_real_final_study_preserves_missing_methods_and_exports_actual_results(t
     output = tmp_path / "evaluation"
     report = run_study(manifest, output)
     assert {r["method"] for r in report["trials"]} == set(METHODS)
+    assert "tests/conftest.py" in report["cases"][0]["excluded_static_candidates"]
     assert all(
         report["summary"][m]["valid_trials"] == 1
         for m in ("full_suite", "random", "dependency_only")
@@ -324,3 +326,17 @@ def test_rounded_zero_historical_duration_is_explicit_unknown_cost_not_a_crash(t
     assert candidates[0].estimated_duration == 10
     assert candidates[0].duration_source == "rounded_zero_default"
     assert any("rounded to zero" in message for message in candidates[0].warnings)
+
+
+def test_reference_inventory_filter_uses_no_failure_labels(tmp_path):
+    from dataclasses import replace
+
+    from changeguard.final_evaluation import reference_inventory_pool
+    from changeguard.selector import build_candidates
+    repo = make_repository(tmp_path)
+    pool = build_candidates(repo, "HEAD", {}, [], use_ml=False)
+    pool += [replace(pool[0], test_file="tests/conftest.py"), replace(pool[0], test_file="tests/property/test_optin.py")]
+    reference = {"outcomes": {"tests.test_maths::test_add": {"outcome": "failed"}}}
+    assert [c.test_file for c in reference_inventory_pool(pool, reference)] == ["tests/test_maths.py"]
+    reference["outcomes"]["tests.test_maths::test_add"]["outcome"] = "passed"
+    assert [c.test_file for c in reference_inventory_pool(pool, reference)] == ["tests/test_maths.py"]

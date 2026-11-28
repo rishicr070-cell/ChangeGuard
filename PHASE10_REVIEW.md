@@ -26,6 +26,7 @@ Phase 4/6/7 outputs, but no dedicated final-stage implementation.
 | All-passing suites could invite unsupported accuracy claims | Missing failure recall remains unavailable. Reports distinguish runtime smoke tests, benchmark classification, synthetic demonstrations and observed failure detection. |
 | Fast tests with JUnit durations rounded to zero aborted selection | Rounded-zero observations use a labelled conservative duration fallback; invalid explicit zero-cost plans remain rejected. |
 | Repeated trial preparation rescanned the same Git history | A bounded immutable-commit history cache returns fresh copies, respects disabled caching and refreshes when HEAD moves. |
+| Static candidates included helpers and opt-in files absent from the configured full suite | Final comparisons use the reference test-file inventory, without using its pass/fail labels or durations for selection. Excluded candidate paths are recorded. |
 
 ## Run the final evaluation
 

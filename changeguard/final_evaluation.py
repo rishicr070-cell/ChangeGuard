@@ -132,6 +132,14 @@ def pure_ml_pool(repo, sha, model_path, pool, coverage, outcomes):
     ]
 
 
+def reference_inventory_pool(pool, reference):
+    """Use reference identities only; labels/durations never influence ranking."""
+    from .feature_builder import _outcomes_by_test_file
+    identities = {name: {"outcome": "passed"} for name in reference["outcomes"]}
+    files = set(_outcomes_by_test_file({"inventory": identities}, [c.test_file for c in pool])["inventory"])
+    return [candidate for candidate in pool if candidate.test_file in files]
+
+
 def independent_summary(trials):
     """Average repetitions within a commit, then commits within repositories."""
     result = {}
@@ -583,9 +591,14 @@ def run_study(manifest_path, output):
                             )
                             continue
                         try:
+                            eligible_pool = reference_inventory_pool(pools[method], reference)
+                            info["excluded_static_candidates"] = sorted({c.test_file for c in candidates} - {c.test_file for c in reference_inventory_pool(candidates, reference)})
+                            if not eligible_pool:
+                                trial.update(status="unavailable", reason="Static candidates do not match the configured full-suite inventory")
+                                continue
                             strategy = "top_k" if method == "ml_only" else method
                             selection = greedy_knapsack_selection(
-                                pools[method],
+                                eligible_pool,
                                 budget,
                                 strategy=strategy,
                                 top_k=max(1, len(candidates)),
@@ -625,11 +638,11 @@ def run_study(manifest_path, output):
                                 planned_files=len(plan["selected_tests"]),
                                 executed_files=len(measured["selected_run"]["executions"]),
                                 ml_used_fraction=sum(
-                                    c.failure_probability is not None for c in pools[method]
+                                    c.failure_probability is not None for c in eligible_pool
                                 )
-                                / len(pools[method]),
-                                ood_fraction=sum(bool(c.is_ood) for c in pools[method])
-                                / len(pools[method]),
+                                / len(eligible_pool),
+                                ood_fraction=sum(bool(c.is_ood) for c in eligible_pool)
+                                / len(eligible_pool),
                                 reference_sha256=digest(reference_path),
                                 scoring_modes=sorted({c.scoring_mode for c in pools[method]}),
                             )
@@ -727,6 +740,7 @@ def run_study(manifest_path, output):
     report["limitations"].append(
         "ML-only is an explicitly unguarded research baseline; hybrid retains production fallback/abstention. ml_used_fraction and ood_fraction expose the actual behaviour. Research bypass is never enabled in the UI or normal recommendations."
     )
+    report["limitations"].append("Candidate inventory is restricted to test-file identities observed in the configured full-suite reference, excluding helpers and deselected/opt-in files. Reference labels and durations are not selection features.")
     report["conclusion"] = (
         "Preliminary runtime study. Failure-detection performance is not established."
         if not report["readiness"]["fault_observations"]
