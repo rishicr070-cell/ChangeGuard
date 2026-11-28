@@ -24,6 +24,8 @@ Phase 4/6/7 outputs, but no dedicated final-stage implementation.
 | A coverage timeout could leave subprocess descendants or read enormous logs into memory | Coverage reuses process-tree termination and bounded log tails. |
 | No final CSV, standalone research charts, consolidated report or demo/viva material | Added complete JSON/CSV/HTML/Markdown output, Matplotlib SVG figures, offline demo and viva notes. |
 | All-passing suites could invite unsupported accuracy claims | Missing failure recall remains unavailable. Reports distinguish runtime smoke tests, benchmark classification, synthetic demonstrations and observed failure detection. |
+| Fast tests with JUnit durations rounded to zero aborted selection | Rounded-zero observations use a labelled conservative duration fallback; invalid explicit zero-cost plans remain rejected. |
+| Repeated trial preparation rescanned the same Git history | A bounded immutable-commit history cache returns fresh copies, respects disabled caching and refreshes when HEAD moves. |
 
 ## Run the final evaluation
 
@@ -64,6 +66,10 @@ Negative time savings are retained: launching one pytest process per file can
 cost more than a small full suite. A history-only method selecting no files after
 all-passing history is not proof of reliable regression detection. The report
 shows those file counts and leaves unobserved failure recall unavailable.
+
+Execution-time savings exclude analysis/model-scoring time as well as setup.
+They are not a claim about total end-to-end CI speedup. The preliminary study
+runs on one Windows workstation; timings require replication on CI hardware.
 
 No software change can establish detection quality from an all-passing sample.
 More natural failing commits and larger, independently held-out repositories are

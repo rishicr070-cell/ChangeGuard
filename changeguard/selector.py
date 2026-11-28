@@ -272,6 +272,9 @@ def build_candidates(repo_path, revision, model_artifacts, feature_rows,
         if duration is None:
             duration = supplied.get(test, {}).get("expected_test_duration_seconds")
             source = "supplied_exact_commit_cost"
+        if duration == 0 and source in {"historical_outcomes", "parent_coverage"}:
+            duration, source = default_cost, "rounded_zero_default"
+            notes.append(f"Observed duration rounded to zero; using conservative {default_cost:g}s fallback, not a fabricated measurement.")
         if duration in (None, "", "None", "null"):
             duration, source = default_cost, "unknown_default"
             notes.append(f"Unknown test duration: using configurable {default_cost:g}s estimate per test file.")

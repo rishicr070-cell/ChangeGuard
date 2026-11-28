@@ -212,10 +212,10 @@ def chart_svg(summary, metric="time_saved_fraction"):
                 for name, v in zip(METHODS, values, strict=True)
             ],
         )
-        axis.invert_yaxis()
+        axis.set_ylim(len(METHODS)-.4, -.6)
         axis.axvline(0, color="#555", linewidth=0.8)
         axis.xaxis.set_major_formatter(PercentFormatter(1))
-        axis.set_xlabel("Repository macro mean; n = contributing repositories")
+        axis.set_xlabel("Repository macro mean; n = contributing repositories; whiskers = 95% repository bootstrap CI")
         axis.set_title(
             "Observed failure recall"
             if metric == "regression_recall"
@@ -693,7 +693,6 @@ def run_study(manifest_path, output):
             data["valid_trials"] > 0 for data in report["summary"].values()
         ),
     }
-    observed_cases = {(row["repository_id"], row["commit_sha"]) for row in actual}
     supported = [
         {
             (row["repository_id"], row["commit_sha"])
@@ -707,9 +706,8 @@ def run_study(manifest_path, output):
         [row for row in report["trials"] if (row["repository_id"], row["commit_sha"]) in matched]
     )
     report["readiness"]["matched_cases_all_methods"] = len(matched)
-    report["readiness"]["all_methods_available"] = (
-        bool(observed_cases) and matched == observed_cases
-    )
+    registered_cases = {(case["repository_id"], case["commit"]) for case in manifest["cases"]}
+    report["readiness"]["all_methods_available"] = bool(registered_cases) and matched == registered_cases
     report["readiness"]["faulty_cases"] = len(
         {
             (row["repository_id"], row["commit_sha"])
@@ -734,6 +732,9 @@ def run_study(manifest_path, output):
         if not report["readiness"]["fault_observations"]
         else "Observed failure-detection study; inspect exclusions, sample size and paired-run validity before drawing conclusions."
     )
+    report["study_status"] = "complete" if report["readiness"]["all_methods_available"] else "partial"
+    if report["study_status"] == "partial":
+        report["conclusion"] = "Partial evaluation: some registered cases or methods are unavailable/invalid. " + report["conclusion"]
     if all(case.get("evidence_kind") == "synthetic_fixture" for case in manifest["cases"]):
         report["conclusion"] = (
             "Synthetic integration demonstration only; these results are not real-repository performance evidence."

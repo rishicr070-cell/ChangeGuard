@@ -310,3 +310,17 @@ def test_repeated_history_is_cached_by_immutable_commit_and_cannot_be_poisoned(t
     assert second[0]["message"] != "poison" and "phantom.py" not in second[0]["changed_files"]
     command(["git", "commit", "--allow-empty", "-m", "new tip"], repo)
     assert git.history(repo, 10)[0]["sha"] != original_sha
+
+
+def test_rounded_zero_historical_duration_is_explicit_unknown_cost_not_a_crash(tmp_path):
+    from changeguard.git_analyser import resolve_commit
+    from changeguard.selector import build_candidates
+    repo = make_repository(tmp_path)
+    parent = resolve_commit(repo)
+    (repo / "src/maths.py").write_text("def add(a, b):\n    return b + a\n", encoding="utf-8")
+    command(["git", "add", "."], repo)
+    command(["git", "commit", "-m", "implementation change"], repo)
+    candidates = build_candidates(repo, "HEAD", {}, [], history_outcomes={parent: {"tests.test_maths::test_add": {"outcome": "passed", "duration_seconds": 0.0}}}, use_ml=False)
+    assert candidates[0].estimated_duration == 10
+    assert candidates[0].duration_source == "rounded_zero_default"
+    assert any("rounded to zero" in message for message in candidates[0].warnings)
