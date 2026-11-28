@@ -90,11 +90,12 @@ records the exact implementation, model identities, evidence identities and
 training/calibration provenance. Local raw reports remain under
 `output/evaluation/final-study-v3`; earlier attempts are diagnostic only.
 
-The tested implementation is `ddb8939c71f799ad4be6e39685a34e38908eca80`.
+The implementation used for these measurements is `ddb8939c71f799ad4be6e39685a34e38908eca80`.
 See its [GitHub Actions verification](https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46116926608)
 for the Windows/Linux Python matrix, package, quality, browser, action integration
-and actual Docker build/execution checks. The consumer action template now pins
-this immutable implementation.
+and actual Docker build/execution checks. The consumer action template is pinned
+separately to a validated implementation; its revision need not be the original
+measurement revision.
 
 Implementation corrections do not resolve the remaining research limitations:
 three all-passing target commits cannot establish failure recall, the annotated
