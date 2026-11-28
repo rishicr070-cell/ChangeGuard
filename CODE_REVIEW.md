@@ -59,6 +59,15 @@ code correction. An explicit browser regression scenario now verifies it.
 
 ## Verification
 
+The reviewed implementation is `189f548c8799045084ed02eb43c91c579a7b5c4e`.
+Its [hosted verification run](https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46127081852)
+passed all nine jobs: 153 Python tests in each Windows/Linux Python 3.10/3.12
+configuration, five browser tests, quality, package validation, real action
+integration and actual Docker build/runtime checks.
+
+Local syntax checks parsed 63 Python files, all owned JavaScript, six tracked
+JSON files and seven YAML files. Workflow syntax and frontend formatting passed.
+
 Python syntax is parsed across the owned source/scripts/tests, including the
 standalone research script. JavaScript is checked with Node; Ruff, the scoped
 mypy boundary, frontend formatting and workflow syntax are also checked.
