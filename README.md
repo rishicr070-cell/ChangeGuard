@@ -46,6 +46,11 @@ The demo is explicitly synthetic. For real evidence, follow the collection and
 study commands in the review. Final reports export JSON, CSV, HTML, Markdown and
 standalone research charts. See [DEMO.md](DEMO.md) and [VIVA.md](VIVA.md).
 
+The completed study's [measured results](evaluation/phase10/RESULTS.md) include
+all trials, portable provenance and charts. Failure-detection quality remains
+unestablished in the all-passing runtime cohort; the separate classification
+benchmark still shows weak model quality.
+
 ## Phase 1 command
 
 ```powershell

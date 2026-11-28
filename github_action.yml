@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: rishicr070-cell/ChangeGuard@0e2567354a42fdd101759755b3f7b3624f5ade8e
+      - uses: rishicr070-cell/ChangeGuard@ddb8939c71f799ad4be6e39685a34e38908eca80
         with:
           repository-path: .
           head-sha: ${{ github.event.pull_request.head.sha || inputs.head_sha || github.sha }}

@@ -1,0 +1,828 @@
+{
+  "schema_version": 1,
+  "source_commit": "ddb8939c71f799ad4be6e39685a34e38908eca80",
+  "ci_url": "https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46116926608",
+  "created_at": "2026-11-28T06:30:33.840226+00:00",
+  "implementation_sha256": "353090aadf2b64787409fb08bf5549bf725f0e86e1534500fa91c89aca922ec8",
+  "original_local_manifest_sha256": "ed0508b7ce08d3486aa7df55100d332ea3c731f1dded5878c951bd2ac089c075",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+  },
+  "case_selection": "Latest source-changing commit in each repository at study registration; selected without examining test outcomes. Small security utility, event signaling utility, and packaging infrastructure; not representative of all Python projects.",
+  "repetitions": 2,
+  "random_seeds": [
+    17,
+    42,
+    91
+  ],
+  "cases": [
+    {
+      "repo": "https://github.com/pallets/itsdangerous.git",
+      "repository_id": "pallets/itsdangerous",
+      "commit": "4bb03cd6819228f30079885297299fe568a62863",
+      "budget_seconds": 10,
+      "full_timeout": 180,
+      "test_command": "-m pytest",
+      "install_command": "-m pip install . pytest freezegun pytest-cov",
+      "input_sha256": {
+        "coverage_path": "90de6a902b2df03b7f25edd608967c17dddc69b3b50959d5293d017e656cc530",
+        "hybrid_model": "4a50d112e3da041a6aa6990caae03e190452e13eb1a2021d4a2a31107bff7027",
+        "ml_model": "2210fffefdcdc63e8950ed9ef31cb15a3a9970ce23c71a4a0ecce19269bd546e",
+        "outcomes_path": "2cbeede85b6a140fccbc054f145c6e5d1a07d465f891d54397ca8819294dcd2f"
+      },
+      "excluded_static_candidates": []
+    },
+    {
+      "repo": "https://github.com/pallets-eco/blinker.git",
+      "repository_id": "pallets-eco/blinker",
+      "commit": "42561fdf065032f5c39aea04d8c3fb4db93f73f3",
+      "budget_seconds": 10,
+      "full_timeout": 180,
+      "test_command": "-m pytest -o asyncio_default_fixture_loop_scope=function",
+      "install_command": "-m pip install . pytest pytest-asyncio pytest-cov",
+      "input_sha256": {
+        "coverage_path": "3f10837112bd27d14678f8d02a508d05387cdfcf66a0e12d50c07709b4399530",
+        "hybrid_model": "4a50d112e3da041a6aa6990caae03e190452e13eb1a2021d4a2a31107bff7027",
+        "ml_model": "2210fffefdcdc63e8950ed9ef31cb15a3a9970ce23c71a4a0ecce19269bd546e",
+        "outcomes_path": "3e1e32353f77fe28c47f447458d65b131c92ee6f83ec2bb35e6fbb546769eafe"
+      },
+      "excluded_static_candidates": []
+    },
+    {
+      "repo": "https://github.com/pypa/packaging.git",
+      "repository_id": "pypa/packaging",
+      "commit": "8fb1b46edad14e6fa2f0af581d65d7567f70e3b0",
+      "budget_seconds": 10,
+      "full_timeout": 180,
+      "test_command": "-m pytest",
+      "install_command": "-m pip install . pytest hypothesis pretend tomli_w pytest-cov",
+      "input_sha256": {
+        "coverage_path": "6cd7522d5763fbb9644094fd9a64c898c860f097e84b04676606ef2a2884dee3",
+        "hybrid_model": "4a50d112e3da041a6aa6990caae03e190452e13eb1a2021d4a2a31107bff7027",
+        "ml_model": "2210fffefdcdc63e8950ed9ef31cb15a3a9970ce23c71a4a0ecce19269bd546e",
+        "outcomes_path": "7caebc6de3a20096313b03eb308c9dbea76282727b984ed46ecc2e1ebf79c99e"
+      },
+      "excluded_static_candidates": [
+        "tests/conftest.py",
+        "tests/property/strategies.py",
+        "tests/property/test_markers_prepared_environment.py",
+        "tests/property/test_ranges_cross_epoch.py",
+        "tests/property/test_ranges_overlapping_literals.py",
+        "tests/property/test_ranges_pep440_extended.py",
+        "tests/property/test_ranges_pubgrub.py",
+        "tests/property/test_ranges_set_algebra.py",
+        "tests/property/test_ranges_set_relations.py",
+        "tests/property/test_ranges_to_specifier_set.py",
+        "tests/property/test_specifier_comparison.py",
+        "tests/property/test_specifier_extended.py",
+        "tests/property/test_specifier_fast_match.py",
+        "tests/property/test_specifier_implied.py",
+        "tests/property/test_specifier_matching.py",
+        "tests/property/test_version_format.py",
+        "tests/property/test_version_normalization.py",
+        "tests/property/test_version_ordering.py",
+        "tests/property/test_version_releases.py"
+      ]
+    }
+  ],
+  "models": {
+    "changeguard_hybrid_calibrated.joblib": {
+      "sha256": "4a50d112e3da041a6aa6990caae03e190452e13eb1a2021d4a2a31107bff7027",
+      "evaluation_provenance": {
+        "schema_version": 1,
+        "training": {
+          "verified": true,
+          "rows": 16214,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "psf/requests",
+            "pydata/xarray",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2012-09-20T15:48:00+00:00",
+          "max_timestamp": "2022-07-04T18:29:53+00:00",
+          "row_sha256": "c814135bb0b590b11c2e6b06e47574a69cbd715e0b099bfcbf3cfedf992192da"
+        },
+        "calibration": {
+          "verified": true,
+          "rows": 6565,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2022-07-18T01:36:33+00:00",
+          "max_timestamp": "2023-07-17T20:28:41+00:00",
+          "row_sha256": "b171c1146cc15afc60c0f49c3f22ad01673202712a1bcb9efc6d172a1161083f"
+        }
+      },
+      "source_dataset_sha256": "024ede590893244bb71ebaf85e15513a6d7b5d5c6ab3f3aac85dff9dff42afa4"
+    },
+    "gradient_boosting_calibrated.joblib": {
+      "sha256": "2210fffefdcdc63e8950ed9ef31cb15a3a9970ce23c71a4a0ecce19269bd546e",
+      "evaluation_provenance": {
+        "schema_version": 1,
+        "training": {
+          "verified": true,
+          "rows": 16214,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "psf/requests",
+            "pydata/xarray",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2012-09-20T15:48:00+00:00",
+          "max_timestamp": "2022-07-04T18:29:53+00:00",
+          "row_sha256": "c814135bb0b590b11c2e6b06e47574a69cbd715e0b099bfcbf3cfedf992192da"
+        },
+        "calibration": {
+          "verified": true,
+          "rows": 6565,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2022-07-18T01:36:33+00:00",
+          "max_timestamp": "2023-07-17T20:28:41+00:00",
+          "row_sha256": "b171c1146cc15afc60c0f49c3f22ad01673202712a1bcb9efc6d172a1161083f"
+        }
+      },
+      "source_dataset_sha256": "024ede590893244bb71ebaf85e15513a6d7b5d5c6ab3f3aac85dff9dff42afa4"
+    },
+    "logistic_regression_calibrated.joblib": {
+      "sha256": "8d49c958b7771290efa83e70f0ac43625572ef267f65066e506a2c8b782d8229",
+      "evaluation_provenance": {
+        "schema_version": 1,
+        "training": {
+          "verified": true,
+          "rows": 16214,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "psf/requests",
+            "pydata/xarray",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2012-09-20T15:48:00+00:00",
+          "max_timestamp": "2022-07-04T18:29:53+00:00",
+          "row_sha256": "c814135bb0b590b11c2e6b06e47574a69cbd715e0b099bfcbf3cfedf992192da"
+        },
+        "calibration": {
+          "verified": true,
+          "rows": 6565,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2022-07-18T01:36:33+00:00",
+          "max_timestamp": "2023-07-17T20:28:41+00:00",
+          "row_sha256": "b171c1146cc15afc60c0f49c3f22ad01673202712a1bcb9efc6d172a1161083f"
+        }
+      },
+      "source_dataset_sha256": "024ede590893244bb71ebaf85e15513a6d7b5d5c6ab3f3aac85dff9dff42afa4"
+    },
+    "random_forest_calibrated.joblib": {
+      "sha256": "702bdd3a630041df39094378d46570c12f7df9237290bf65381924bc38170cac",
+      "evaluation_provenance": {
+        "schema_version": 1,
+        "training": {
+          "verified": true,
+          "rows": 16214,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "psf/requests",
+            "pydata/xarray",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2012-09-20T15:48:00+00:00",
+          "max_timestamp": "2022-07-04T18:29:53+00:00",
+          "row_sha256": "c814135bb0b590b11c2e6b06e47574a69cbd715e0b099bfcbf3cfedf992192da"
+        },
+        "calibration": {
+          "verified": true,
+          "rows": 6565,
+          "repositories": [
+            "astropy/astropy",
+            "django/django",
+            "matplotlib/matplotlib",
+            "mwaskom/seaborn",
+            "pallets/flask",
+            "pylint-dev/pylint",
+            "pytest-dev/pytest",
+            "scikit-learn/scikit-learn",
+            "sphinx-doc/sphinx",
+            "sympy/sympy"
+          ],
+          "min_timestamp": "2022-07-18T01:36:33+00:00",
+          "max_timestamp": "2023-07-17T20:28:41+00:00",
+          "row_sha256": "b171c1146cc15afc60c0f49c3f22ad01673202712a1bcb9efc6d172a1161083f"
+        }
+      },
+      "source_dataset_sha256": "024ede590893244bb71ebaf85e15513a6d7b5d5c6ab3f3aac85dff9dff42afa4"
+    }
+  },
+  "benchmark": {
+    "fold_count": 12,
+    "metrics": {
+      "changeguard_hybrid_calibrated": {
+        "brier_score": 0.03357302778855799,
+        "ece": 0.024024502348060323,
+        "f1": 0.08729255303340362,
+        "pr_auc": 0.0761927430461796,
+        "precision": 0.05192715859066099,
+        "recall": 0.582823106250289,
+        "roc_auc": 0.5926349273400466
+      },
+      "gradient_boosting": {
+        "brier_score": 0.033675006356511626,
+        "ece": 0.02484971244701245,
+        "f1": 0.0662037890955012,
+        "pr_auc": 0.06354996334657417,
+        "precision": 0.03672592919118877,
+        "recall": 0.5999223932367732,
+        "roc_auc": 0.5582542985075323
+      },
+      "logistic_regression": {
+        "brier_score": 0.03372269487216261,
+        "ece": 0.02556791176461272,
+        "f1": 0.07533300395399296,
+        "pr_auc": 0.05666838148941161,
+        "precision": 0.043943608058349785,
+        "recall": 0.6445163386652749,
+        "roc_auc": 0.5502463518709472
+      },
+      "random_forest": {
+        "brier_score": 0.033684265122001504,
+        "ece": 0.0250962359150909,
+        "f1": 0.08036042519472575,
+        "pr_auc": 0.07802128855666769,
+        "precision": 0.04372758493100332,
+        "recall": 0.8194800033666505,
+        "roc_auc": 0.5887656078762723
+      }
+    },
+    "repositories": [
+      "astropy/astropy",
+      "django/django",
+      "matplotlib/matplotlib",
+      "mwaskom/seaborn",
+      "pallets/flask",
+      "psf/requests",
+      "pydata/xarray",
+      "pylint-dev/pylint",
+      "pytest-dev/pytest",
+      "scikit-learn/scikit-learn",
+      "sphinx-doc/sphinx",
+      "sympy/sympy"
+    ],
+    "sha256": "166e61244d7c9e26cebfbb3b5b1523b40c87cbdc9add5eb08454aad7b9c4ee2f"
+  },
+  "readiness": {
+    "all_methods_available": true,
+    "fault_observations": 0,
+    "faulty_cases": 0,
+    "matched_cases_all_methods": 3,
+    "valid_repositories": 3
+  },
+  "summary": {
+    "coverage_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.24,
+            1.0
+          ],
+          "repository_macro_mean": 0.7466666666666667
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.05293208814015399,
+            1.0
+          ],
+          "repository_macro_mean": 0.684310696046718
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "dependency_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.9946264193261997,
+            1.0
+          ],
+          "repository_macro_mean": 0.9982088064420666
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.9064628111069895,
+            1.0
+          ],
+          "repository_macro_mean": 0.9688209370356632
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "full_suite": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.0
+          ],
+          "repository_macro_mean": 0.0
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.0
+          ],
+          "repository_macro_mean": 0.0
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "history_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            1.0,
+            1.0
+          ],
+          "repository_macro_mean": 1.0
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            1.0,
+            1.0
+          ],
+          "repository_macro_mean": 1.0
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "hybrid": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.16000000000000003,
+            0.9864336557481738
+          ],
+          "repository_macro_mean": 0.6414038111753172
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -0.7437654405907964,
+            0.8851421605161084
+          ],
+          "repository_macro_mean": -0.011075026343944897
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "ml_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.9889413267292806
+          ],
+          "repository_macro_mean": 0.5889063681690194
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -1.6057542277575412,
+            0.887768301821124
+          ],
+          "repository_macro_mean": -0.3011207734019143
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "random": {
+      "attempted_trials": 18,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.9829187628823158
+          ],
+          "repository_macro_mean": 0.46269383379279594
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -1.55955800055588,
+            0.919683784682577
+          ],
+          "repository_macro_mean": -0.4956102419865435
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 18
+    }
+  },
+  "matched_case_summary": {
+    "coverage_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.24,
+            1.0
+          ],
+          "repository_macro_mean": 0.7466666666666667
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.05293208814015399,
+            1.0
+          ],
+          "repository_macro_mean": 0.684310696046718
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "dependency_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.9946264193261997,
+            1.0
+          ],
+          "repository_macro_mean": 0.9982088064420666
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.9064628111069895,
+            1.0
+          ],
+          "repository_macro_mean": 0.9688209370356632
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "full_suite": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.0
+          ],
+          "repository_macro_mean": 0.0
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.0
+          ],
+          "repository_macro_mean": 0.0
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "history_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            1.0,
+            1.0
+          ],
+          "repository_macro_mean": 1.0
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            1.0,
+            1.0
+          ],
+          "repository_macro_mean": 1.0
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "hybrid": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.16000000000000003,
+            0.9864336557481738
+          ],
+          "repository_macro_mean": 0.6414038111753172
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -0.7437654405907964,
+            0.8851421605161084
+          ],
+          "repository_macro_mean": -0.011075026343944897
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "ml_only": {
+      "attempted_trials": 6,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.9889413267292806
+          ],
+          "repository_macro_mean": 0.5889063681690194
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -1.6057542277575412,
+            0.887768301821124
+          ],
+          "repository_macro_mean": -0.3011207734019143
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 6
+    },
+    "random": {
+      "attempted_trials": 18,
+      "failed_or_invalid_trials": 0,
+      "independent_repositories": 3,
+      "metrics": {
+        "regression_recall": {
+          "contributing_cases": 0,
+          "contributing_repositories": 0,
+          "repository_bootstrap_95pct": null,
+          "repository_macro_mean": null
+        },
+        "test_reduction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            0.0,
+            0.9829187628823158
+          ],
+          "repository_macro_mean": 0.46269383379279594
+        },
+        "time_saved_fraction": {
+          "contributing_cases": 3,
+          "contributing_repositories": 3,
+          "repository_bootstrap_95pct": [
+            -1.55955800055588,
+            0.919683784682577
+          ],
+          "repository_macro_mean": -0.4956102419865435
+        }
+      },
+      "unavailable_trials": 0,
+      "valid_trials": 18
+    }
+  },
+  "limitations": [
+    "Observed assertion failures are not proof of newly introduced regressions without a valid base-run comparison.",
+    "Timing includes per-file pytest process startup; setup and optional evidence collection are recorded separately.",
+    "Repeated runs and seeds are averaged within commits; commits are averaged within repositories. They are not independent repositories.",
+    "Intervals resample repository clusters; three repositories remain a small sample.",
+    "Unavailable methods and failed trials remain in the report; missing recall is never replaced with zero.",
+    "This study does not retrain models on test outcomes or promote a model based on final-test scores.",
+    "Main tables include method-specific available cases. Use matched_case_summary for comparisons on identical case sets; unavailable methods must not be interpreted as losing to available ones.",
+    "Runtime method order is seeded/shuffled. Adaptive duration estimates are enabled while each method's plan order is preserved, including random selection.",
+    "Optional GNN is not evaluated without a validated trained artifact and independent provenance.",
+    "ML-only is an explicitly unguarded research baseline; hybrid retains production fallback/abstention. ml_used_fraction and ood_fraction expose the actual behaviour. Research bypass is never enabled in the UI or normal recommendations.",
+    "Candidate inventory is restricted to test-file identities observed in the configured full-suite reference, excluding helpers and deselected/opt-in files. Reference labels and durations are not selection features."
+  ],
+  "artifact_sha256": {
+    "benchmark-model-metrics.csv": "0653dc0c6977efa3a5a4213a938ba580a6d97dab3ec06342b42afa77dc9de32e",
+    "failure-recall.svg": "075a818560d5d508a7eb936f30afb73f892556bb2a486c7dd7827ecea3c75cb8",
+    "time-saved.svg": "ff81ae23e6a0bfcc5338f256b54435557adfbb3d27843c61f00b7ee646309472",
+    "trial-results.csv": "b1e0af3e42fc006b0f741edee3a35c5ba150aa98263687a205e177156a7ba398"
+  },
+  "reproduction_note": "Hashes identify original local evidence and artifacts; binaries and raw historical outcomes are not distributed. Regenerating evidence requires collecting earlier commits and training the documented bundles. This portable protocol is sanitized and is not byte-identical to the local frozen manifest."
+}

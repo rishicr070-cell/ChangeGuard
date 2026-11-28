@@ -79,3 +79,24 @@ excluded until a validated trained artifact and independent evaluation exist.
 
 See [DEMO.md](DEMO.md) and [VIVA.md](VIVA.md). Historical phase documents and the
 old handoff snapshot are not authoritative descriptions of today's implementation.
+
+## Completed verification and evidence
+
+The complete list above contains 19 confirmed implementation issues and their
+corrections. The corrected three-repository study, including all attempted
+measurements and model metrics, is published in
+[evaluation/phase10/RESULTS.md](evaluation/phase10/RESULTS.md). Its portable protocol
+records the exact implementation, model identities, evidence identities and
+training/calibration provenance. Local raw reports remain under
+`output/phase10/final-study-v3`; earlier attempts are diagnostic only.
+
+The tested implementation is `ddb8939c71f799ad4be6e39685a34e38908eca80`.
+See its [GitHub Actions verification](https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46116926608)
+for the Windows/Linux Python matrix, package, quality, browser, action integration
+and actual Docker build/execution checks. The consumer action template now pins
+this immutable implementation.
+
+Implementation corrections do not resolve the remaining research limitations:
+three all-passing target commits cannot establish failure recall, the annotated
+classification benchmark remains weak, and optional GNN superiority has not been
+demonstrated. More independent real failing commits are needed for those claims.

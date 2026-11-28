@@ -1,0 +1,7 @@
+{
+  "build": "passed",
+  "cli": "passed",
+  "execution": "passed",
+  "ui": "passed",
+  "final_reporting": "passed"
+}
