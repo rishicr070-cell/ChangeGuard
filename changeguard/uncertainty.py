@@ -1,4 +1,4 @@
-"""Phase 7: Uncertainty quantification and out-of-distribution detection.
+"""Uncertainty quantification and out-of-distribution detection.
 
 Enables the model to report low confidence and fall back to safe
 dependency/coverage selection when facing out-of-distribution repositories.

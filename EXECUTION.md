@@ -1,4 +1,4 @@
-# Phase 7 - adaptive execution and measured evaluation
+# Adaptive execution and measured evaluation
 
 Implemented explicitly invoked pytest execution. Ordinary analysis/recommendation
 does not execute target tests. The command `run-selected` is the execution opt-in.
@@ -73,13 +73,13 @@ process. A target with no packaging config gets pytest-only installation by defa
 skips installation; this is useful for prepared local demos. Reports identify
 that the environment is reused rather than an isolated venv.
 
-The Phase 8 UI execution controls remain separate work. Phase 7 is now available
-through the CLI and Python execution/evaluation modules.
+The web workspace's Execution view invokes the same CLI and runner using a
+saved plan. Backend validation prevents stale or incompatible plans from running.
 
 ## Verification
 
-The full suite passes 81 tests, including seven Phase 7 cases. Actual CLI demo
-reports are `reports/phase7-demo-execution.json` and its HTML counterpart. The
-fixture deliberately contains an assertion failure; its measured missed failure
-is demonstration evidence, not a benchmark performance claim. Default isolated
-venv execution is verified in `reports/phase7-isolated-smoke.json`.
+Automated tests exercise actual paired execution, deadlines, stale-plan rejection,
+environment isolation and comparison validity. Browser checks exercise the
+connected workflow. The synthetic demo deliberately includes an assertion failure;
+its missed/detected failures are demonstration evidence. See the current CI and
+[published runtime measurements](evaluation/study/RESULTS.md) for scoped evidence.

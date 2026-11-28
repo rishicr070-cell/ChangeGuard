@@ -16,7 +16,7 @@ from .jobs import JobQueue
 
 STATIC = Path(__file__).parent / "static"
 queue = JobQueue()
-DEFAULT_MODELS = MODELS_DIR / "phase6-v2" if (MODELS_DIR / "phase6-v2").is_dir() else MODELS_DIR
+DEFAULT_MODELS = MODELS_DIR / "calibrated" if (MODELS_DIR / "calibrated").is_dir() else MODELS_DIR
 
 
 @asynccontextmanager

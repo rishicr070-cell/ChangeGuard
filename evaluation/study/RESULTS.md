@@ -1,4 +1,4 @@
-# Phase 10 measured results
+# Measured classification and execution results
 
 Completed 28 November 2026 with implementation `ddb8939c71f799ad4be6e39685a34e38908eca80`.
 The study completed all 54 planned trials across three held-out public repositories and seven methods. Two repetitions were used; random selection used seeds 17, 42 and 91. Each selection received a 10-second budget.
@@ -48,9 +48,9 @@ The classification results remain weak. The project does not currently establish
 - [Model benchmark metrics](benchmark-model-metrics.csv)
 - [Portable protocol, hashes and training provenance](protocol.json)
 - [Time-savings chart](time-saved.svg) and [unavailable-recall chart](failure-recall.svg)
-- [Full issue list and reproduction commands](../../PHASE10_REVIEW.md)
+- [Full issue list and reproduction commands](../../EVALUATION.md)
 - [Implementation CI verification](https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46116926608)
 
 All nine implementation CI jobs passed, with 113 Python tests per matrix job and three browser tests. Docker build, CLI, actual execution, UI and final reporting all passed. Portable [CI](github-verification.json) and [Docker](hosted-docker-verification.json) receipts are included.
 
-The complete local report is `output/phase10/final-study-v3/final-report.html`. Older study directories retain diagnostic attempts and must not be quoted as final results. Raw datasets, local paths, environments and model binaries are excluded from this public summary.
+The complete local report is `output/evaluation/final-study-v3/final-report.html`. Older study directories retain diagnostic attempts and must not be quoted as final results. Raw datasets, local paths, environments and model binaries are excluded from this public summary.

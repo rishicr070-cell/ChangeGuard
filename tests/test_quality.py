@@ -1,6 +1,6 @@
 
 import numpy as np
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
 from changeguard.coverage_collector import context_coverage
 from changeguard.dependency_analyser import build_dependency_graph

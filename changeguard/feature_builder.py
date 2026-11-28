@@ -1,6 +1,6 @@
-"""Phase 3 historical commit-test dataset and leakage-safe feature builder.
+"""Historical commit-test datasets and leakage-safe feature construction.
 
-Phase 5 extension: coverage enrichment for datasets.
+Includes prior changed-line coverage enrichment.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def load_outcomes(path: Path | None) -> dict[str, dict[str, dict[str, Any]]]:
 
 
 def load_coverage_mapping(path: Path | None) -> dict[str, Any]:
-    """Load coverage mapping JSON from Phase 5 collector."""
+    """Load coverage mapping JSON from the coverage collector."""
     if path is None:
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
@@ -225,7 +225,7 @@ def build_historical_dataset(
     labelled_rows = sum(row["label_available"] for row in rows)
     coverage_populated = sum(1 for row in rows if row["coverage_for_changed_code"] is not None)
     summary = {
-        "schema_version": "phase-5",
+        "schema_version": "dataset-v1",
         "repository": str(repo_path),
         "history_commit_count": len(commits),
         "test_file_count": len(tests),

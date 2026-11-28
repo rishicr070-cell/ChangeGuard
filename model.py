@@ -1,14 +1,15 @@
 """
-ChangeGuard - Phase 4: test-relevance models, temporal evaluation, calibration.
+Standalone test-relevance research experiment, temporal evaluation and calibration.
 
 Run:
-    python -m changeguard.model --data data/features.csv --budget-frac 0.2
-    python -m changeguard.model --data data/features.csv --budget 300
+    python model.py --data data/experimental-features.csv --budget-frac 0.2
+    python model.py --data data/experimental-features.csv --budget 300
 
-Expected input: one row per (commit, test) pair from Phase 3, with at least
+Expected input: one row per (commit, test) pair, with at least
     commit_sha, commit_time, test_id, test_duration, label (1=failed, 0=passed)
 plus the feature columns listed in FEATURE_GROUPS below.
-Edit FEATURE_GROUPS so the names match your Phase 3 output exactly.
+Edit FEATURE_GROUPS to match this experiment's input. Its schema and exports
+differ from the application pipeline in changeguard/model.py.
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 # ----------------------------------------------------------------------------
-# 0. CONFIG - edit these to match your Phase 3 column names
+# CONFIG - edit these to match the experiment's column names
 # ----------------------------------------------------------------------------
 COMMIT_COL, TIME_COL, TEST_COL = "commit_sha", "commit_time", "test_id"
 DURATION_COL, LABEL_COL = "test_duration", "label"
@@ -381,7 +382,7 @@ def run(data_path: str, budget: float | None, budget_frac: float,
          .sort_values("importance", ascending=False)
          .to_csv(f"{out_reports}/feature_importance.csv", index=False))
 
-    # ---- Reliability-curve data (for the Phase 8 calibration chart) ----
+    # ---- Reliability-curve data for experiment reports ----
     if test[LABEL_COL].nunique() > 1:
         raw = predict(bm, bf, test)
         cal_p = cal.transform(raw)

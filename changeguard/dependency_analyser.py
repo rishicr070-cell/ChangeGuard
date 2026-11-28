@@ -92,10 +92,10 @@ def direct_test_relationships(test_files: list[str], graph: dict[str, list[str]]
 def infer_test_relationships(
     source_files: list[str], test_files: list[str], graph: dict[str, list[str]]
 ) -> dict[str, list[dict[str, str]]]:
-    """Return explainable Phase 1 source-to-test links.
+    """Return explainable source-to-test links.
 
     Import links are strongest. Filename and test-name links are deliberately
-    labelled as heuristics so later phases can weight them independently.
+    labelled as heuristics so selection policies can weight them independently.
     """
     source_stems = {Path(source).stem: source for source in source_files}
     relationships: dict[str, list[dict[str, str]]] = {}

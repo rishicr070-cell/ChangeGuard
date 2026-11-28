@@ -18,8 +18,8 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "PROJECT_HANDOFF.md"
-OUTPUT = ROOT / "output" / "pdf" / "ChangeGuard_Project_Handoff.pdf"
+SOURCE = ROOT / "PROJECT_GUIDE.md"
+OUTPUT = ROOT / "output" / "pdf" / "ChangeGuard_Project_Guide.pdf"
 
 
 def esc(text: str) -> str:
@@ -63,7 +63,7 @@ def build() -> None:
     }
     story = [
         Paragraph("ChangeGuard", styles["title"]),
-        Paragraph("Complete project handoff: implemented work, evidence, limitations, and remaining phases", styles["subtitle"]),
+        Paragraph("Complete project handoff: architecture, capabilities, evidence, and research limitations", styles["subtitle"]),
     ]
     lines = SOURCE.read_text(encoding="utf-8").splitlines()
     in_code = False

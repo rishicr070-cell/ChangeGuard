@@ -1,4 +1,4 @@
-"""Phase 7: Learning-to-Rank for test selection.
+"""Learning-to-Rank for test selection.
 
 Instead of independently classifying each test as fail/pass,
 rank test candidates per commit using ranking losses (NDCG, ListNet, etc.)

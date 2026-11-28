@@ -11,7 +11,7 @@
    occurred. Explain that environment setup is outside the execution budget.
 5. In Model lab, show the real benchmark scope and held-out results. Explain
    the difference between low calibration error and useful failure ranking.
-6. Open the Phase 10 HTML report, inspect every attempted baseline and its
+6. Open the evaluation HTML report, inspect every attempted baseline and its
    exclusions, then show the frozen manifest and CSV evidence.
 
 ## Offline synthetic integration demo

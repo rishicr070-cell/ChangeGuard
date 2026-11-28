@@ -673,11 +673,9 @@ function evaluationDetails(report) {
 async function loadEvaluation() {
   const preferred =
     state.reports.find(
-      (r) => r.name === "phase6-v2/phase6-cross-project-calibrated.json",
+      (r) => r.name === "calibrated/cross-project-calibrated.json",
     ) ||
-    state.reports.find((r) =>
-      r.name.endsWith("phase6-cross-project-calibrated.json"),
-    );
+    state.reports.find((r) => r.name.endsWith("cross-project-calibrated.json"));
   if (!preferred) {
     toast(
       "No cross-project evaluation report exists yet. Run an evaluation in Model lab.",

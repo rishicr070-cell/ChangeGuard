@@ -5,12 +5,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
+from changeguard.calibrated_training import check_partitions, temporal_partition
 from changeguard.evaluation_provenance import validate_held_out
 from changeguard.evaluator import compare_runs
 from changeguard.final_evaluation import METHODS, independent_summary, run_study, validate_manifest
-from changeguard.phase6 import check_partitions, temporal_partition
 
 
 def test_linked_tasks_and_commits_never_cross_split_boundaries():
@@ -278,8 +278,8 @@ def test_training_dates_are_compared_as_utc_not_raw_strings(tmp_path, monkeypatc
     import csv
 
     from changeguard import model as models
+    from changeguard.calibrated_training import train
     from changeguard.model import FEATURE_COLUMNS
-    from changeguard.phase6 import train
     monkeypatch.setattr(models, "_pipelines", lambda: {})
     fields = ["split", "repository_id", "task_id", "commit_sha", "committed_at", "label_available", "label_test_failed", *FEATURE_COLUMNS]
     dataset = tmp_path / "dates.csv"

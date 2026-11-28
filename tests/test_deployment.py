@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
 from changeguard.cache import SnapshotCache
 from changeguard.ci import comparison_commit, summary

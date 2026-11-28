@@ -46,7 +46,7 @@ def analyse(repo: str, commit: str, history_limit: int) -> dict[str, object]:
     graph = build_dependency_graph(repository.path)
     coverage_file = repository.path / ".coverage"
     report = {
-        "report_version": "phase-1",
+        "report_version": "repository-analysis-v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "repository": {"path": str(repository.path), "source": repository.source, "cloned_this_run": repository.cloned},
         "commit": commit_details(repository.path, commit),
@@ -57,13 +57,13 @@ def analyse(repo: str, commit: str, history_limit: int) -> dict[str, object]:
         "coverage_evidence": {
             "available": coverage_file.exists(),
             "path": str(coverage_file) if coverage_file.exists() else None,
-            "note": "Coverage mapping is collected in a later phase; no target tests were run.",
+            "note": "This inspection does not collect coverage mappings or execute target tests.",
         },
         "history": history(repository.path, history_limit),
         "limitations": [
             "Static import analysis is best effort and does not resolve dynamic imports.",
             "No tests were run and no historical test outcomes were inferred.",
-            "Changed symbols, coverage evidence, test selection, and ML are Phase 2 or later work.",
+            "Use change-report for changed symbols, collect-coverage for runtime mappings, and recommend for test selection.",
         ],
     }
     metadata_path = METADATA_DIR / f"{stable_id(str(repository.path))}.json"
@@ -95,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
     dataset_parser.add_argument("--coverage", type=Path, help="Optional coverage mapping JSON from collect-coverage")
     dataset_parser.add_argument("--output", type=Path, help="CSV destination; default is data/datasets/")
 
-    train_parser = subparsers.add_parser("train", help="train and compare Phase 4 models from a labelled chronological dataset")
+    train_parser = subparsers.add_parser("train", help="train and compare classifiers from a labelled chronological dataset")
     train_parser.add_argument("--dataset", required=True, type=Path, help="CSV produced by build-dataset with real historical outcomes")
 
     cross_train_parser = subparsers.add_parser("train-cross-project", help="leave-one-repository-out evaluation for a multi-repository labelled dataset")
@@ -154,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     execution.add_argument("--repo", required=True)
     execution.add_argument("--commit", default="HEAD")
     execution.add_argument("--recommendation", type=Path, required=True)
-    execution.add_argument("--output", type=Path, default=REPORTS_DIR / "phase7-execution.json")
+    execution.add_argument("--output", type=Path, default=REPORTS_DIR / "execution.json")
     execution.add_argument("--budget-seconds", type=float)
     execution.add_argument("--compare-full", action="store_true", help="Also execute a fresh full suite for measured comparison")
     execution.add_argument("--full-timeout", type=float, default=300)
@@ -174,15 +174,15 @@ def build_parser() -> argparse.ArgumentParser:
     config_show = config_subparsers.add_parser("show", help="display effective configuration")
     config_show.add_argument("--repo", type=Path, help="Repository path to show effective config for")
 
-    # Phase 6: calibration and comprehensive evaluation
-    calibrate_parser = subparsers.add_parser("train-calibrated", help="train models with probability calibration (Phase 6)")
+    # Calibration and independent evaluation
+    calibrate_parser = subparsers.add_parser("train-calibrated", help="train models with probability calibration")
     calibrate_parser.add_argument("--dataset", required=True, type=Path, help="CSV produced by build-dataset with real historical outcomes")
     calibrate_parser.add_argument("--method", choices=["isotonic", "platt"], default=None, help="Calibration method")
     calibrate_parser.add_argument("--model-dir", type=Path, default=None)
     calibrate_parser.add_argument("--report-dir", type=Path, default=REPORTS_DIR)
     calibrate_parser.add_argument("--cv", type=int, default=None, help="Unsupported legacy option; omit it and use temporal train/validation/test splits")
 
-    eval_calibrated_parser = subparsers.add_parser("evaluate-calibrated", help="cross-project evaluation with calibrated models (Phase 6)")
+    eval_calibrated_parser = subparsers.add_parser("evaluate-calibrated", help="cross-project evaluation with calibrated models")
     eval_calibrated_parser.add_argument("--dataset", required=True, type=Path, help="CSV produced by build-swe-bench-dataset or another multi-repository source")
     eval_calibrated_parser.add_argument("--method", choices=["isotonic", "platt"], default=None, help="Calibration method")
     eval_calibrated_parser.add_argument("--model-dir", type=Path, default=None)

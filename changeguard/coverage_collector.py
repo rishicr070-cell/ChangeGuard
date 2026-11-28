@@ -1,4 +1,4 @@
-"""Phase 5: collect per-test coverage mappings using pytest-cov/coverage.py.
+"""Collect per-test coverage mappings using pytest-cov/coverage.py.
 
 This module executes a repository's tests with coverage instrumentation and
 produces a mapping from test files to the set of source lines they executed.

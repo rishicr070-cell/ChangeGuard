@@ -17,9 +17,9 @@ from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-import joblib
 import numpy as np
 
+from .artifacts import load_artifact
 from .config_manager import load_config, reset_active, set_active
 from .evaluation_provenance import validate_held_out
 from .evaluator import compare_runs, run_execution
@@ -86,7 +86,7 @@ def manifest_input(base, value):
 def verified_model(path, repository_id, target_date):
     if path is None or not path.is_file():
         raise ValueError("Required trained model artifact is missing")
-    bundle = joblib.load(path)
+    bundle = load_artifact(path)
     if not isinstance(bundle, dict):
         raise ValueError("Unsupported model artifact")
     from .model import FEATURE_COLUMNS
@@ -107,7 +107,7 @@ def pure_ml_pool(repo, sha, model_path, pool, coverage, outcomes):
     from .model import _matrix
     from .selector import _predict_risk_scores, _prior_coverage
 
-    bundle = joblib.load(model_path)
+    bundle = load_artifact(model_path)
     rows = build_commit_feature_rows(repo, sha, None, outcomes)
     _, fractions, _ = _prior_coverage(repo, sha, coverage)
     for row in rows:

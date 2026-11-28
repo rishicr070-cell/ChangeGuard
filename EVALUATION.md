@@ -1,8 +1,8 @@
-# Phase 10 review: final evaluation and reporting
+# Reproducible evaluation and reporting
 
-Phase 10 in the original brief is final evaluation, comparisons, reporting,
-reproduction, demonstration and viva preparation. It previously had supporting
-Phase 4/6/7 outputs, but no dedicated final-stage implementation.
+ChangeGuard evaluates classification quality separately from actual test execution.
+The registered runtime study compares seven methods on immutable target commits,
+preserving inputs, environment identity, missing evidence and invalid attempts.
 
 ## Confirmed issues and corrections
 
@@ -32,9 +32,9 @@ Phase 4/6/7 outputs, but no dedicated final-stage implementation.
 
 ```powershell
 python -m pip install -e ".[ui,evaluation]"
-python scripts/train_evaluation_models.py --dataset data/datasets/swe-bench-expanded.csv --output output/phase10/models
-python scripts/prepare_final_study.py --manifest examples/final-study.json --output output/phase10/evidence --models output/phase10/models
-python -m changeguard.final_evaluation --manifest output/phase10/evidence/manifest.json --output output/phase10/final-study
+python scripts/train_evaluation_models.py --dataset data/datasets/swe-bench-expanded.csv --output output/evaluation/models
+python scripts/prepare_final_study.py --manifest examples/final-study.json --output output/evaluation/evidence --models output/evaluation/models
+python -m changeguard.final_evaluation --manifest output/evaluation/evidence/manifest.json --output output/evaluation/final-study
 ```
 
 Use a new output directory for a study. Evidence preparation supports `--resume`
@@ -42,7 +42,7 @@ only when repository/commit/install/test commands are unchanged. A reporting-onl
 rerender requires no target test execution:
 
 ```powershell
-python -m changeguard.final_evaluation --render-existing output/phase10/final-study/final-evaluation.json --output output/phase10/rerender
+python -m changeguard.final_evaluation --render-existing output/evaluation/final-study/final-evaluation.json --output output/evaluation/rerender
 ```
 
 The frozen public manifest selects ItsDangerous, Blinker and Packaging before
@@ -77,18 +77,18 @@ More natural failing commits and larger, independently held-out repositories are
 required before claiming reliable generalisation. Optional GNN results remain
 excluded until a validated trained artifact and independent evaluation exist.
 
-See [DEMO.md](DEMO.md) and [VIVA.md](VIVA.md). Historical phase documents and the
-old handoff snapshot are not authoritative descriptions of today's implementation.
+See [DEMO.md](DEMO.md), [VIVA.md](VIVA.md) and [PROJECT_GUIDE.md](PROJECT_GUIDE.md)
+for the demonstration, technical discussion and component responsibilities.
 
 ## Completed verification and evidence
 
 The complete list above contains 19 confirmed implementation issues and their
 corrections. The corrected three-repository study, including all attempted
 measurements and model metrics, is published in
-[evaluation/phase10/RESULTS.md](evaluation/phase10/RESULTS.md). Its portable protocol
+[evaluation/study/RESULTS.md](evaluation/study/RESULTS.md). Its portable protocol
 records the exact implementation, model identities, evidence identities and
 training/calibration provenance. Local raw reports remain under
-`output/phase10/final-study-v3`; earlier attempts are diagnostic only.
+`output/evaluation/final-study-v3`; earlier attempts are diagnostic only.
 
 The tested implementation is `ddb8939c71f799ad4be6e39685a34e38908eca80`.
 See its [GitHub Actions verification](https://github.com/rishicr070-cell/ChangeGuard/actions/runs/46116926608)

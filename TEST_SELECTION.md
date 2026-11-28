@@ -1,4 +1,4 @@
-# Phase 5 corrections
+# Test selection and evidence safeguards
 
 The selector now implements seven reproducible policies: hybrid, risk_aware,
 top_k, random, dependency_only, coverage_only, and history_only. Each uses the
@@ -73,13 +73,11 @@ Regression tests cover invalid input, hard budget arithmetic, direct impacts,
 zero relevance, all seven strategies, deduplication, CSV contamination, low
 history, corrupted/incompatible models, prior coverage and costs, class-based
 JUnit durations, API forwarding, and honest dashboard metrics.
-The real pytest/coverage-to-recommendation smoke report is
-`reports/phase5-coverage-smoke.json`.
-The complete suite passes 62 tests, including 22 Phase 5 regression cases.
 Dashboard collection requests first-parent coverage; root commits report missing
 parent coverage and can still use the static fallback.
 
 Runtime remains an estimate: interpreter startup, fixtures, scheduling and test
 variability can change actual execution time. Selection is a greedy heuristic;
 it does not claim a mathematically optimal knapsack solution. Dedicated execution
-and full-suite comparison are separate Phase 7 work.
+and full-suite comparison are provided by the adaptive runner. See
+[EXECUTION.md](EXECUTION.md) and the [measured results](evaluation/study/RESULTS.md).

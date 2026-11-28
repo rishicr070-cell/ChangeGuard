@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
 from changeguard.evaluator import aggregate_comparisons, compare_runs, run_execution
 from changeguard.git_analyser import resolve_commit

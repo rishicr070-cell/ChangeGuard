@@ -1,5 +1,5 @@
 # Optional research extras. The core ChangeGuard CLI does not need these.
-# Install only when working on the matching Phase 7 experiment.
+# Install only when working on the corresponding research experiment.
 torch>=2.2
 torch-geometric>=2.5
 transformers>=4.40

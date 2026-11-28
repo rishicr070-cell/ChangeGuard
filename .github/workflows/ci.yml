@@ -130,4 +130,4 @@ jobs:
         if: always()
         with:
           name: docker-verification
-          path: output/phase9/docker-verification.json
+          path: output/deployment/docker-verification.json

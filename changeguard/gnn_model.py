@@ -1,11 +1,11 @@
-"""Phase 7: Advanced technical novelty - Heterogeneous Graph Neural Network.
+"""Experimental heterogeneous graph neural network.
 
 This module implements a heterogeneous GNN for regression test selection.
 Nodes: commits, files, functions/classes, tests, developers
 Edges: imports, calls, co-change, coverage, ownership
 
-This is research-grade code - only use after Phase 5/6 are complete and
-tabular baseline is strong.
+This optional research module requires separate training and independent
+evaluation against the tabular baselines.
 """
 
 from __future__ import annotations

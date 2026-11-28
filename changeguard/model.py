@@ -1,5 +1,5 @@
-"""Phase 4 temporal model training, baselines, and hybrid scoring.
-Phase 6 extension: probability calibration and comprehensive evaluation.
+"""Temporal model training, baselines, and hybrid scoring.
+Includes calibrated training and independent evaluation.
 """
 
 from __future__ import annotations
@@ -145,7 +145,7 @@ def train_and_compare(dataset_path: Path, models_dir: Path, reports_dir: Path) -
     all_rows = load_dataset(dataset_path)
     labelled_rows = _labelled(all_rows)
     if not labelled_rows:
-        raise ValueError("Dataset has no historical test-outcome labels. Rebuild it with --outcomes before Phase 4 training.")
+        raise ValueError("Dataset has no historical test-outcome labels. Rebuild it with --outcomes before supervised training.")
     train_rows = [row for row in labelled_rows if row["split"] == "train"]
     validation_rows = [row for row in labelled_rows if row["split"] == "validation"]
     test_rows = [row for row in labelled_rows if row["split"] == "test"]
@@ -166,7 +166,7 @@ def train_and_compare(dataset_path: Path, models_dir: Path, reports_dir: Path) -
         "limitations": [
             "Scores are historical estimates, not a guarantee that a selected test will detect a regression.",
             "Coverage-only scoring remains unavailable until coverage-to-changed-code data is collected.",
-            "Probability calibration is deferred to Phase 6 and will use validation-period data only.",
+            "Use train-calibrated to fit probability calibration on a dedicated validation window.",
         ],
     }
     dependency_threshold = _best_f1_threshold(_labels(validation_rows), validation_dependency_scores)
@@ -201,7 +201,7 @@ def train_and_compare(dataset_path: Path, models_dir: Path, reports_dir: Path) -
     hybrid_threshold = _best_f1_threshold(_labels(validation_rows), validation_hybrid_scores)
     results["models"]["changeguard_hybrid"] = {"formula": "0.7 * gradient_boosting + 0.2 * dependency + 0.1 * history", "threshold_from_validation": hybrid_threshold, "metrics": _score_metrics(y_test, hybrid_scores, hybrid_threshold)}
     reports_dir.mkdir(parents=True, exist_ok=True)
-    result_path = reports_dir / "phase4-model-comparison.json"
+    result_path = reports_dir / "model-comparison.json"
     result_path.write_text(json.dumps(results, indent=2, sort_keys=True), encoding="utf-8")
     results["report_path"] = str(result_path)
     return results
@@ -264,7 +264,7 @@ def train_cross_project(dataset_path: Path, reports_dir: Path, models_dir: Path 
         "mean_metrics_by_model": mean_metrics,
         "limitations": [
             "This benchmark evaluation is separate from locally collected CI outcomes.",
-            "No probability calibration is applied; Phase 6 calibrates using a dedicated validation period.",
+            "No probability calibration is applied; train-calibrated uses a dedicated calibration period.",
             "A deployed global model must be retrained on the full approved multi-repository corpus after evaluation.",
         ],
     }
@@ -286,19 +286,19 @@ def train_cross_project(dataset_path: Path, reports_dir: Path, models_dir: Path 
             global_artifacts[name] = str(artifact)
         result["global_model_artifacts"] = global_artifacts
     reports_dir.mkdir(parents=True, exist_ok=True)
-    path = reports_dir / "phase4-cross-project-comparison.json"
+    path = reports_dir / "cross-project-comparison.json"
     path.write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
     result["report_path"] = str(path)
     return result
 
 
-# Phase 6 implementation is shared with the CLI and evaluation tools.
+# Calibrated training is shared with the CLI and evaluation tools.
 def train_with_calibration(dataset_path, models_dir, reports_dir, calibration_method="isotonic", calibration_cv=None):
-    from .phase6 import train
+    from .calibrated_training import train
     return train(dataset_path, models_dir, reports_dir, calibration_method, calibration_cv)
 
 
 def evaluate_cross_project_with_calibration(dataset_path, reports_dir, models_dir=None, calibration_method="isotonic"):
-    from .phase6 import cross_project
+    from .calibrated_training import cross_project
     return cross_project(dataset_path, reports_dir, models_dir, calibration_method)
 

@@ -126,7 +126,7 @@ def test_historical_dataset_uses_only_older_outcomes(tmp_path: Path) -> None:
     assert summary["fallback_mode"] is False
 
 
-def test_phase4_trains_all_three_classifiers(tmp_path: Path) -> None:
+def test_trains_all_three_classifiers(tmp_path: Path) -> None:
     dataset = tmp_path / "labelled.csv"
     fields = ["split", "label_available", "label_test_failed", *FEATURE_COLUMNS]
     rows = []
@@ -252,7 +252,7 @@ def test_collect_outcomes_cli_preserves_requested_json(monkeypatch, tmp_path: Pa
     assert output.read_text(encoding="utf-8") == '{"abc": {}}'
 
 
-# Phase 5 tests
+# Budgeted selection tests
 
 def test_coverage_fraction_computation() -> None:
     coverage_mapping = {
@@ -391,7 +391,7 @@ def test_historical_dataset_rejects_unidentified_stale_coverage(tmp_path: Path) 
     # The important thing is the feature is not None
     assert rows[0]["coverage_for_changed_code"] is None
     assert summary["coverage_populated_row_count"] == 0
-    assert summary["schema_version"] == "phase-5"
+    assert summary["schema_version"] == "dataset-v1"
 
 
 def test_config_load_reads_utf8_and_rejects_unknown_keys(tmp_path: Path) -> None:

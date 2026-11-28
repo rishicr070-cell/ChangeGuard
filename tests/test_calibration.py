@@ -3,7 +3,7 @@ import joblib
 import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
-from test_phase1 import make_repository
+from test_pipeline import make_repository
 
 from changeguard.calibration import (
     bootstrap_confidence_intervals,
@@ -27,7 +27,7 @@ class Scores:
 
 
 def test_temporal_partition_keeps_shared_base_commits_together():
-    from changeguard.phase6 import partition_groups, temporal_partition
+    from changeguard.calibrated_training import partition_groups, temporal_partition
     rows = [{"repository_id": "repo", "task_id": str(i), "commit_sha": str(i//2),
              "committed_at": f"2025-01-{i+1:02d}"} for i in range(10)]
     training, validation = temporal_partition(rows)
@@ -60,7 +60,7 @@ def test_rankings_are_computed_per_task_and_unknown_costs_are_not_invented():
     assert result.budget_unavailable_reason
 
 
-def test_budget_metrics_use_the_real_phase5_selection_policy():
+def test_budget_metrics_use_the_production_selection_policy():
     result = evaluate_model_comprehensive(Scores(), np.array([[.7], [.8]]), np.array([1, 0]),
         np.array([1., 10.]), budget_values=[10.], groups=["one", "one"])
     assert result.recall_at_budget[10.] == 1.

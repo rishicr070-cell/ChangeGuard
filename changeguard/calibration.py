@@ -1,4 +1,4 @@
-"""Phase 6: Probability calibration and evaluation utilities."""
+"""Probability calibration and evaluation utilities."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ import numpy as np
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
+
+from .artifacts import load_artifact
 
 
 @dataclass(frozen=True)
@@ -321,7 +323,7 @@ def save_calibrated_model(
 
 def load_calibrated_model(path: Path) -> tuple[Any, dict[str, Any]]:
     """Load calibrated model and return pipeline and calibration metadata."""
-    data = joblib.load(path)
+    data = load_artifact(path)
     return data["pipeline"], data.get("calibration", {})
 
 

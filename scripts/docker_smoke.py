@@ -18,13 +18,13 @@ def run(*args: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--image", default="changeguard:phase9-check")
+    parser.add_argument("--image", default="changeguard:smoke-check")
     parser.add_argument("--skip-build", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     report = {"build": "not_run", "cli": "not_run", "execution": "not_run", "ui": "not_run"}
     container = "changeguard-smoke-" + uuid.uuid4().hex[:12]
-    output = root / "output/phase9/docker-verification.json"
+    output = root / "output/deployment/docker-verification.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     started = False
     try:

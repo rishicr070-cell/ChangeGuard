@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
 from changeguard.feature_builder import _outcomes_by_test_file
 from changeguard.git_analyser import resolve_commit

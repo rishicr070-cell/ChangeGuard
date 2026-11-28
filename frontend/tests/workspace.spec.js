@@ -117,9 +117,7 @@ test("new workspace completes analysis, planning, evidence inspection and measur
   // A clean source checkout does not contain private/local model artifacts.
   const savedReports = await (await page.request.get("/api/reports")).json();
   if (
-    savedReports.some((r) =>
-      r.name.endsWith("phase6-cross-project-calibrated.json"),
-    )
+    savedReports.some((r) => r.name.endsWith("cross-project-calibrated.json"))
   ) {
     await expect(
       page.getByRole("heading", { name: "Held-out repository performance" }),

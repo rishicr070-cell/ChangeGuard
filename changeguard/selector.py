@@ -163,9 +163,9 @@ def _prior_coverage(repo_path, revision, mapping):
 def build_candidates(repo_path, revision, model_artifacts, feature_rows,
         coverage_mapping=None, history_outcomes=None, *, allow_cold_start=False,
         unknown_duration_seconds=10.0, model_name=None, use_ml=True):
-    import joblib
     import numpy as np
 
+    from .artifacts import load_artifact
     from .config_manager import current_config
     from .feature_builder import build_commit_feature_rows
     from .git_analyser import resolve_commit
@@ -214,7 +214,7 @@ def build_candidates(repo_path, revision, model_artifacts, feature_rows,
     model_threshold = None
     if selected:
         try:
-            data = joblib.load(selected[1])
+            data = load_artifact(selected[1])
             if not isinstance(data, dict) or data.get("features") != FEATURE_COLUMNS:
                 raise ValueError("Artifact feature schema missing or incompatible")
             predictions = np.asarray(_predict_risk_scores(data, _matrix(rows))) if rows else np.array([])

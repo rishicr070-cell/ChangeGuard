@@ -1,4 +1,4 @@
-# Phase 9: CI, integration and deployment
+# CI, integration and deployment
 
 ## Current implementation
 
@@ -70,6 +70,6 @@ Regenerate with `uv pip compile pyproject.toml --extra ui --extra evaluation --p
 
 The smoke script builds the image, checks the CLI, executes a real fixture with
 a selected/full comparison inside the container, starts the UI, and checks health
-and static assets. It writes `output/phase9/docker-verification.json`; absent
+and static assets. It writes `output/deployment/docker-verification.json`; absent
 Docker is recorded as not verified, never passed. Hosted workflow logs are the
 source of truth for Docker verification on a GitHub runner.

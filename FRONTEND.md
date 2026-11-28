@@ -1,9 +1,9 @@
 # ChangeGuard web workspace
 
-The previous Streamlit frontend was removed. The replacement is a new responsive
+The workspace is a responsive
 HTML/CSS/JavaScript application served by FastAPI, with a forest-green navigation
 rail, light workspace, lime accents, custom SVG illustrations and charts, and
-five connected pages. No previous UI code or layout is reused.
+five connected views.
 
 ## Run
 
@@ -60,7 +60,7 @@ of truth. The API binds to localhost by default and is intended for local use.
 ## Source and verification
 
 - Launcher: `app/main.py`; routes: `app/web.py`; jobs: `app/jobs.py`.
-- New frontend assets: `app/static/`.
+- Frontend assets: `app/static/`.
 - Existing `app/api.py` is retained for legacy clients; the UI does not need it.
 - Python integration: `python -m pytest -q`.
 - Browser checks: `cd frontend`, `npm ci`, `npx playwright install chromium`,
@@ -73,7 +73,6 @@ of truth. The API binds to localhost by default and is intended for local use.
 Browser tests start their own server on port 8514 and persist fixture jobs under
 `output/ui/server-jobs/`, keeping them out of the normal workspace history.
 
-Legacy UI-specific tests were replaced with tests of the new interface and job
-API. Core analysis, selection, calibration and runner tests remain in place.
-Historical phase documents mentioning Streamlit describe the removed frontend;
-this document and the README describe the current launch workflow.
+The browser and job API are verified together with the core analysis, selection,
+calibration and runner tests. This document and the README describe the current
+launch workflow.

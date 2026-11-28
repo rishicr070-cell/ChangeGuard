@@ -154,7 +154,7 @@ def train(dataset_path, models_dir, reports_dir, method="isotonic", cv=None):
             calibration_method=method, groups=task_groups(test), rows=test, test_durations=observed_durations(test))
         result["ablations"][name] = {k: asdict(v) for k, v in ablations.items()}
     reports_dir.mkdir(parents=True, exist_ok=True)
-    path = reports_dir / "phase6-calibrated-evaluation.json"
+    path = reports_dir / "calibrated-evaluation.json"
     result["report_path"] = str(path)
     path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
@@ -226,13 +226,13 @@ def cross_project(dataset_path, reports_dir, models_dir=None, method="isotonic")
         result["calibrated_artifacts"] = {}
         for name, template in _pipelines().items():
             bundle, _, raw = fit_bundle(template, training, validation, method)
-            bundle["calibration"]["independent_evaluation_report"] = str(reports_dir / "phase6-cross-project-calibrated.json")
+            bundle["calibration"]["independent_evaluation_report"] = str(reports_dir / "cross-project-calibrated.json")
             path = models_dir / f"{name}_calibrated.joblib"
             joblib.dump(bundle, path)
             result["calibrated_artifacts"][name] = str(path)
             if name == "gradient_boosting":
                 hybrid_bundle, _, _ = calibrate_fitted(HybridProbabilityModel(raw, _matrix(training)), training, validation, method)
-                hybrid_bundle["calibration"]["independent_evaluation_report"] = str(reports_dir / "phase6-cross-project-calibrated.json")
+                hybrid_bundle["calibration"]["independent_evaluation_report"] = str(reports_dir / "cross-project-calibrated.json")
                 hybrid_path = models_dir / "changeguard_hybrid_calibrated.joblib"
                 joblib.dump(hybrid_bundle, hybrid_path)
                 result["calibrated_artifacts"]["changeguard_hybrid_calibrated"] = str(hybrid_path)
@@ -245,7 +245,7 @@ def cross_project(dataset_path, reports_dir, models_dir=None, method="isotonic")
             draws = rng.choice(values, size=(500, len(values)), replace=True).mean(axis=1)
             result["repository_cluster_confidence_intervals"][name][metric] = np.quantile(draws, [.025, .975]).tolist() if len(values) > 1 else None
     reports_dir.mkdir(parents=True, exist_ok=True)
-    path = reports_dir / "phase6-cross-project-calibrated.json"
+    path = reports_dir / "cross-project-calibrated.json"
     result["report_path"] = str(path)
     path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result

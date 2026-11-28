@@ -5,7 +5,7 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from test_phase1 import command, make_repository
+from test_pipeline import command, make_repository
 
 from app import web
 from app.jobs import JobQueue
@@ -191,7 +191,7 @@ def test_training_uses_selected_model_directory_and_retains_its_report(
         assert args[args.index("--model-dir") + 1] == str(model_dir)
         report_dir = __import__("pathlib").Path(args[args.index("--report-dir") + 1])
         assert report_dir == queue.directory / job["id"]
-        (report_dir / "phase6-calibrated-evaluation.json").write_text(
+        (report_dir / "calibrated-evaluation.json").write_text(
             json.dumps({"comprehensive_metrics": {"logistic_regression": {"f1": 0.4}}}),
             encoding="utf-8",
         )

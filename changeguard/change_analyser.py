@@ -1,4 +1,4 @@
-"""Phase 2: compare a commit with its first parent and trace test impact."""
+"""Compare a commit with its first parent and trace test impact."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def build_change_report(
         "directly_affected_tests": sorted(direct),
         "indirectly_affected_tests": sorted(indirect),
         "dependency_depth": test_distances,
-        "coverage_evidence": {"available": False, "note": "Coverage-to-line mapping is a later Phase 2 extension and was not collected by running tests."},
+        "coverage_evidence": {"available": False, "note": "This static change report does not execute tests; supply collected parent coverage to the recommendation workflow."},
         "limitations": [
             "Impact paths are based on static imports in the currently checked-out repository tree.",
             "Dynamic imports, fixtures, plugins, and runtime reflection are not resolved.",

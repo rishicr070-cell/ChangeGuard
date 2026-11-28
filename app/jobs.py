@@ -375,9 +375,9 @@ class JobQueue:
                 ]
                 self.command(job, args, "Training and evaluating calibrated models", 7200)
                 source = directory / (
-                    "phase6-calibrated-evaluation.json"
+                    "calibrated-evaluation.json"
                     if action == "train"
-                    else "phase6-cross-project-calibrated.json"
+                    else "cross-project-calibrated.json"
                 )
                 shutil.copyfile(source, directory / "evaluation.json")
                 job["result"]["evaluation"] = load("evaluation.json")

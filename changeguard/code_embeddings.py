@@ -1,4 +1,4 @@
-"""Phase 7: Code embeddings for changed diff hunks and test source.
+"""Code embeddings for changed diff hunks and test source.
 
 Uses a pre-trained code model (e.g., CodeBERT, GraphCodeBERT, or UniXcoder)
 to encode changed code and test code into vector representations.

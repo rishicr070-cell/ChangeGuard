@@ -6,13 +6,13 @@ from pathlib import Path
 
 import joblib
 
-from changeguard.model import _labelled, _matrix, _pipelines, load_dataset
-from changeguard.phase6 import (
+from changeguard.calibrated_training import (
     HybridProbabilityModel,
     calibrate_fitted,
     fit_bundle,
     temporal_partition,
 )
+from changeguard.model import _labelled, _matrix, _pipelines, load_dataset
 
 
 def train(dataset, output):

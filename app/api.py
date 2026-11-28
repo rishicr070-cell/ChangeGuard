@@ -1,4 +1,4 @@
-"""Phase 8/9: FastAPI backend for ChangeGuard."""
+"""Compatibility REST API backend for ChangeGuard."""
 
 from __future__ import annotations
 
@@ -265,7 +265,7 @@ async def recommend(request: RecommendRequest):
 
 @app.post("/train")
 async def train(request: TrainRequest):
-    """Train Phase 4 models."""
+    """Train baseline classifiers."""
     code, stdout, stderr = run_cli_command([
         "train",
         "--dataset", request.dataset_path,
@@ -289,7 +289,7 @@ async def train_cross_project(request: CrossProjectTrainRequest):
 
 @app.post("/train-calibrated")
 async def train_calibrated(request: CalibratedTrainRequest):
-    """Train models with probability calibration (Phase 6)."""
+    """Train models with probability calibration."""
     args = [
         "train-calibrated",
         "--dataset", request.dataset_path,
@@ -305,7 +305,7 @@ async def train_calibrated(request: CalibratedTrainRequest):
 
 @app.post("/evaluate-calibrated")
 async def evaluate_calibrated(request: CalibratedEvalRequest):
-    """Cross-project evaluation with calibrated models (Phase 6)."""
+    """Cross-project evaluation with calibrated models."""
     code, stdout, stderr = run_cli_command([
         "evaluate-calibrated",
         "--dataset", request.dataset_path,

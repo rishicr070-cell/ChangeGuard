@@ -1,8 +1,8 @@
-# Phase 6: explainability, calibration and distribution checks
+# Model training, calibration and distribution checks
 
 ## Implemented corrections
 
-- `phase6.py` now owns chronological calibrated training and repository-held-out
+- `calibrated_training.py` now owns chronological calibrated training and repository-held-out
   evaluation; the public model functions delegate to it without duplicate logic.
 - Base classifiers fit earlier training observations. Calibrators fit the later
   calibration window. The base estimator is never refitted on calibration rows.
@@ -14,7 +14,7 @@
 - Classification thresholds are actually selected using validation probabilities;
   reports and exported bundles retain the selected value.
 - Precision/recall at K are macro-averaged within tasks. Time-budget metrics call
-  the actual Phase 5 risk-aware selector separately for each task. No fake one-
+  the actual risk-aware selector separately for each task. No fake one-
   second costs are substituted: missing durations produce an unavailable reason.
 - Task-cluster F1 bootstrap intervals are computed, preserving test rows belonging
   to each task. Cross-project reports also bootstrap intact repository results.
@@ -56,13 +56,13 @@
 Expanded corpus: 22,779 rows / 294 tasks / 12 repositories.
 Completed 12 repository-held-out folds using Platt calibration.
 
-- Report: `reports/phase6-v2/phase6-cross-project-calibrated.json`.
-- Calibrated artifacts: `models/phase6-v2/` (four Joblib bundles).
-- End-to-end recommendation: `reports/phase6-recommendation-smoke.json`.
+- Report: `reports/calibrated/cross-project-calibrated.json`.
+- Calibrated artifacts: `models/calibrated/` (four Joblib bundles).
 - All four bundles load and return finite probability arrays summing to one.
 - Real Flask recommendation: calibrated hybrid used; 40 structured explanations,
   six selected test files under the configured estimated budget.
-- Full test suite: 74 passing tests; compile checks pass.
+- See the repository CI for current implementation checks; the portable study
+  receipts remain tied to their recorded original implementation commit.
 
 Independent mean calibrated Brier/ECE from the 12 folds:
 
@@ -77,16 +77,17 @@ These values concern benchmark probability quality. They do not establish broad
 production accuracy or calibrated performance on every new repository. The
 distribution detector is a statistical safeguard, not proof that all unfamiliar
 repositories will be detected. Benchmark durations remain missing, so actual
-time-savings claims still require the Phase 7 execution study.
+time-savings claims require independent execution evidence. The
+[runtime study](evaluation/study/RESULTS.md) records that evidence separately.
 
 ## Run
 
 ```powershell
 python -m changeguard.cli evaluate-calibrated --dataset data/datasets/swe-bench-expanded.csv --method platt
-python -m changeguard.cli recommend --repo "C:\path\to\repo" --budget-seconds 120 --model-dir models/phase6-v2
+python -m changeguard.cli recommend --repo "C:\path\to\repo" --budget-seconds 120 --model-dir models/calibrated
 ```
 
-Set the dashboard Model Directory to `D:\Projects\DebtGraph - AIML\models\phase6-v2`.
+Set the dashboard Model Directory to `D:\Projects\DebtGraph - AIML\models\calibrated`.
 The default remains safe fallback when fewer than three prior test outcomes exist.
 For an explicit cold-start experiment, add `--allow-cold-start`; OOD fallback
-still applies. Select the nested Phase 6 report in the dashboard Reports tab.
+still applies. Select the calibrated evaluation report in Reports & activity.
