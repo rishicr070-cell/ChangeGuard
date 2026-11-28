@@ -13,7 +13,7 @@ from changeguard.test_discovery import discover
 
 def test_grouped_validation_does_not_split_tasks():
     rows = [{"repository_id": "repo", "task_id": str(task), "commit_sha": str(task),
-                 "committed_at": str(task), "label_test_failed": index % 2}
+                 "committed_at": f"2025-01-{task+1:02d}T00:00:00Z", "label_test_failed": index % 2}
             for task in range(10) for index in range(5)]
     training, validation = grouped_split(rows)
     assert {r["task_id"] for r in training}.isdisjoint({r["task_id"] for r in validation})

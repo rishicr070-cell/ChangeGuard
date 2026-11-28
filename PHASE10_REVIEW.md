@@ -1,0 +1,74 @@
+# Phase 10 review: final evaluation and reporting
+
+Phase 10 in the original brief is final evaluation, comparisons, reporting,
+reproduction, demonstration and viva preparation. It previously had supporting
+Phase 4/6/7 outputs, but no dedicated final-stage implementation.
+
+## Confirmed issues and corrections
+
+| Issue | Correction |
+|---|---|
+| No final-stage command or registered study | Added `changeguard.final_evaluation` and a three-repository immutable manifest. |
+| No auditable execution environment or artifact identity | Frozen manifest bytes, source implementation hash, model/evidence hashes, Python/OS, environment setup and pip freeze are recorded. |
+| Experimental validation could separate tasks sharing commits; task IDs could also link multiple commits | Split connected task/commit groups, normalize timezone offsets, purge chronological overlap and validate fitting boundaries. |
+| Existing artifacts could not prove held-out scope | New artifacts record training/calibration repositories, dates, row counts and row hashes. Final ML evaluation rejects unknown, overlapping or future provenance. Existing deployed models are retained. |
+| Inconsistent paired runs could still publish detection metrics | Reject infrastructure errors, mismatching test identities, outcome disagreements and invalid runtimes. Repeated full-suite instability invalidates associated comparisons. |
+| Adaptive execution could reorder random/baseline plans using hybrid priorities | Added `preserve_order`; final studies retain each method's ranking while adapting duration estimates and enforcing deadlines. |
+| Pure ML and production hybrid were not independent comparisons | Explicit calibrated ML-only research ranking disables abstention; production hybrid retains fallback. OOD and actual ML-use fractions are exported. This research bypass is not enabled in ordinary recommendations/UI. |
+| Repeated seeds/runs could inflate apparent sample size | Average within commit, then within repository. Bootstrap repository clusters; fewer than three repositories produce no interval. |
+| Missing evidence and failures could disappear from tables | Record unavailable/failed/invalid trials with reasons. Export all attempts and separate identical-case matched summaries. |
+| Collection timeouts aborted preparation and incomplete resumes could lose cases | Handle subprocess errors, retain successful evidence, reject changed resume commands and merge subset resumes without dropping registered cases. |
+| Non-editable coverage setup could trace tests but miss the package source | Coverage uses an isolated editable source checkout after installing its declared dependencies. Final runtime trials use non-editable installs and fresh checkouts. |
+| Per-function contexts were costly for a 64,000-case parameterized suite | Added observed file-level contexts, aligned with the project's test-file selection granularity; source-layout coverage avoids tracing the test harness. |
+| A repository's coverage pass threshold could reject a valid measurement export | Evidence collection/export explicitly disables the pass threshold while retaining actual mappings and assertion outcomes. |
+| A coverage timeout could leave subprocess descendants or read enormous logs into memory | Coverage reuses process-tree termination and bounded log tails. |
+| No final CSV, standalone research charts, consolidated report or demo/viva material | Added complete JSON/CSV/HTML/Markdown output, Matplotlib SVG figures, offline demo and viva notes. |
+| All-passing suites could invite unsupported accuracy claims | Missing failure recall remains unavailable. Reports distinguish runtime smoke tests, benchmark classification, synthetic demonstrations and observed failure detection. |
+
+## Run the final evaluation
+
+```powershell
+python -m pip install -e ".[ui,evaluation]"
+python scripts/train_evaluation_models.py --dataset data/datasets/swe-bench-expanded.csv --output output/phase10/models
+python scripts/prepare_final_study.py --manifest examples/final-study.json --output output/phase10/evidence --models output/phase10/models
+python -m changeguard.final_evaluation --manifest output/phase10/evidence/manifest.json --output output/phase10/final-study
+```
+
+Use a new output directory for a study. Evidence preparation supports `--resume`
+only when repository/commit/install/test commands are unchanged. A reporting-only
+rerender requires no target test execution:
+
+```powershell
+python -m changeguard.final_evaluation --render-existing output/phase10/final-study/final-evaluation.json --output output/phase10/rerender
+```
+
+The frozen public manifest selects ItsDangerous, Blinker and Packaging before
+looking at outcomes. Three small/medium utility/infrastructure repositories do
+not represent all Python software. Coverage and historical results come only
+from earlier commits. The optional `benchmark_report` manifest field adds an
+existing repository-held-out report and its hash as a separate evidence section.
+
+The implementation also normalizes time zones before comparing training windows;
+ISO timestamp strings with different offsets must not be ordered lexically.
+
+## Result interpretation
+
+`final-evaluation.json` contains every attempt and exclusion. `trial-results.csv`
+contains timings, file counts, observed recall, reduction, OOD and ML-use fractions.
+`time-saved.svg` and `failure-recall.svg` include actual repository-cluster intervals
+where supported; unavailable measurements are labelled. `FINAL_REPORT.md` and
+`final-report.html` describe the evidence and limitations. A benchmark input also
+produces `benchmark-model-metrics.csv`.
+
+Negative time savings are retained: launching one pytest process per file can
+cost more than a small full suite. A history-only method selecting no files after
+all-passing history is not proof of reliable regression detection. The report
+shows those file counts and leaves unobserved failure recall unavailable.
+
+No software change can establish detection quality from an all-passing sample.
+More natural failing commits and larger, independently held-out repositories are
+required before claiming reliable generalisation. Optional GNN results remain
+excluded until a validated trained artifact and independent evaluation exist.
+
+See [DEMO.md](DEMO.md) and [VIVA.md](VIVA.md). Historical phase documents and the
+old handoff snapshot are not authoritative descriptions of today's implementation.

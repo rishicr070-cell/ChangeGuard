@@ -30,7 +30,23 @@ The container starts the UI and API together at http://localhost:8501. Local
 training datasets and binary models are not bundled; fresh installations report
 their absence and use dependency fallback. See [MODEL_CARD.md](MODEL_CARD.md).
 
-## Phase 1 quick start
+## Final evaluation (Phase 10)
+
+See [PHASE10_REVIEW.md](PHASE10_REVIEW.md) for confirmed issues, corrections,
+the frozen three-repository study, independent model provenance and output formats.
+The final runner compares full-suite, random, dependency, coverage, history,
+ML-only and production hybrid methods without treating missing evidence as success.
+
+```powershell
+python -m pip install -e ".[evaluation]"
+python scripts/run_final_demo.py --output output/final-demo-01
+```
+
+The demo is explicitly synthetic. For real evidence, follow the collection and
+study commands in the review. Final reports export JSON, CSV, HTML, Markdown and
+standalone research charts. See [DEMO.md](DEMO.md) and [VIVA.md](VIVA.md).
+
+## Phase 1 command
 
 ```powershell
 python -m changeguard.cli analyse --repo "C:\path\to\python-repo" --commit HEAD

@@ -8,6 +8,7 @@ It is deliberately opt-in and only runs when invoked via the CLI.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .git_analyser import resolve_commit
+from .runner import execute_process
 from .test_discovery import discover
 from .utils import ChangeGuardError, run_command
 
@@ -55,6 +57,7 @@ def _run_with_coverage(
     venv_path: Path,
     test_command: str,
     timeout_seconds: int,
+    context_granularity: str = "test",
 ) -> tuple[dict[str, dict[str, set[int]]], dict[str, float], dict[str, str]]:
     """Run pytest with coverage and parse per-test coverage data.
 
@@ -78,23 +81,29 @@ def _run_with_coverage(
         str(python), "-m", "pytest",
         f"--junitxml={junit}",
         "--cov=.",
+        "--cov-fail-under=0",
         f"--cov-report=json:{coverage_json}",
         "--cov-context=test",
         *shlex.split(test_command)[2:],
     ]
+    environment = None
+    if context_granularity == "file":
+        plugin = coverage_dir / "changeguard_file_context.py"
+        plugin.write_text(Path(__file__).with_name("file_coverage_plugin.py").read_text(encoding="utf-8"), encoding="utf-8")
+        cmd.remove("--cov-context=test")
+        if (repo_path / "src").is_dir():
+            cmd[cmd.index("--cov=.")] = "--cov=src"
+        cmd.extend(["-p", "changeguard_file_context"])
+        environment = {**os.environ, "PYTHONPATH": str(coverage_dir) + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    elif context_granularity != "test":
+        raise ValueError("Coverage contexts must be test or file")
 
     print("[coverage] Running pytest with coverage (single pass)...", flush=True)
     start = time.perf_counter()
-    result = subprocess.run(
-        cmd,
-        cwd=repo_path,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        timeout=timeout_seconds,
-        check=False,
-    )
+    process = execute_process(cmd, repo_path, timeout_seconds, coverage_dir / "pytest.log", env=environment)
+    if process["timed_out"]:
+        raise ChangeGuardError(f"Coverage collection exceeded {timeout_seconds}s; its process tree was stopped. {process['log_tail']}")
+    result = subprocess.CompletedProcess(cmd, process["exit_code"], process["log_tail"], "")
     time.perf_counter() - start
 
     # Parse JUnit for durations and outcomes
@@ -122,7 +131,7 @@ def _run_with_coverage(
     if result.returncode not in (0, 1):
         raise ChangeGuardError((result.stderr or result.stdout)[-2000:])
     export = subprocess.run(
-        [str(python), "-m", "coverage", "json", "--show-contexts", "-o", str(coverage_json)],
+        [str(python), "-m", "coverage", "json", "--show-contexts", "--fail-under=0", "-o", str(coverage_json)],
         cwd=repo_path, capture_output=True, text=True, timeout=timeout_seconds,
     )
     if export.returncode:
@@ -225,6 +234,8 @@ def collect_coverage(
     test_command: str = "-m pytest",
     timeout_seconds: int = 900,
     per_test: bool = True,
+    install_command: str | None = None,
+    context_granularity: str = "test",
 ) -> dict[str, Any]:
     """Collect coverage mappings for a specific commit.
 
@@ -249,14 +260,14 @@ def collect_coverage(
         worktree = Path(tmp) / "repository"
         run_command(["git", "worktree", "add", "--detach", str(worktree), sha], cwd=original_repo)
         try:
-            result = _collect_checked_out_coverage(worktree, sha, test_command, timeout_seconds, per_test, Path(tmp))
+            result = _collect_checked_out_coverage(worktree, sha, test_command, timeout_seconds, per_test, Path(tmp), install_command, context_granularity)
             result["repository_git_dir"] = repository_git_dir
             return result
         finally:
             run_command(["git", "worktree", "remove", "--force", str(worktree)], cwd=original_repo)
 
 
-def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds, per_test, temporary_root):
+def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds, per_test, temporary_root, install_command=None, context_granularity="test"):
     if shlex.split(test_command)[:2] != ["-m", "pytest"]:
         raise ValueError("Coverage collection expects a '-m pytest' command.")
     sources, tests = discover(repo_path)
@@ -266,14 +277,16 @@ def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds,
     run_command([sys.executable, "-m", "venv", str(venv_path)], cwd=repo_path)
     python = _python_in_venv(venv_path)
     run_command([str(python), "-m", "pip", "install", "-q", "pytest", "pytest-cov", "coverage"], cwd=repo_path)
+    if install_command:
+        run_command([str(python), *shlex.split(install_command)], cwd=repo_path)
     if (repo_path / "pyproject.toml").exists() or (repo_path / "setup.py").exists():
         # A package installation failure is a collection failure, not evidence
         # that tests did not cover the changed code.
-        run_command([str(python), "-m", "pip", "install", "-e", ".", "--quiet"], cwd=repo_path)
+        run_command([str(python), "-m", "pip", "install", "-e", ".", "--no-deps", "--quiet"], cwd=repo_path)
     # Contexts preserve attribution in a single run and respect custom pytest
     # arguments, avoiding one full Python startup per test file.
     covered_lines, durations, _ = _run_with_coverage(
-        repo_path, venv_path, test_command, timeout_seconds
+        repo_path, venv_path, test_command, timeout_seconds, context_granularity
     )
 
     # Filter to only source files that are in the repository
@@ -296,6 +309,7 @@ def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds,
         "collected_at": time.time(),
         "per_test_collection": True,
         "collection_mode": "pytest_contexts",
+        "context_granularity": context_granularity,
         "legacy_per_test_flag": per_test,
         "attribution": "pytest execution contexts; maps aggregated by test file",
     }

@@ -92,7 +92,7 @@ def collect_outcomes(
     results: dict[str, dict[str, Any]] = (
         json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else {}
     )
-    summary: dict[str, Any] = {"repository": str(repo_path), "commit_count": len(commits), "completed_commits": [], "collection_failures": []}
+    summary: dict[str, Any] = {"repository": str(repo_path), "commit_count": len(commits), "completed_commits": [], "collection_failures": [], "install_command": install_command, "test_command": test_command, "python": sys.version, "revision": revision}
     temp_root = Path(tempfile.mkdtemp(prefix="changeguard-outcomes-"))
     try:
         for index, sha in enumerate(commits, start=1):

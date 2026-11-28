@@ -65,7 +65,7 @@ python scripts/docker_smoke.py
 ```
 
 `requirements-runtime.lock` pins runtime dependencies and hashes for Python 3.12.
-Regenerate with `uv pip compile pyproject.toml --extra ui --python-version 3.12
+Regenerate with `uv pip compile pyproject.toml --extra ui --extra evaluation --python-version 3.12
 --generate-hashes --output-file requirements-runtime.lock`.
 
 The smoke script builds the image, checks the CLI, executes a real fixture with

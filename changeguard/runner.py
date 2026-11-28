@@ -44,13 +44,13 @@ def stop_process_tree(proc):
         proc.wait(timeout=5)
 
 
-def execute_process(args, cwd, timeout, log_path):
+def execute_process(args, cwd, timeout, log_path, env=None):
     """No pipe-reading deadlock: logs go to disk while wall-clock is enforced."""
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Process timeout must be finite and positive")
     start = time.monotonic()
     with log_path.open("w", encoding="utf-8") as log:
-        proc = subprocess.Popen(args, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(args, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, env=env,
             start_new_session=os.name != "nt",
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
         timed_out = False
@@ -62,9 +62,12 @@ def execute_process(args, cwd, timeout, log_path):
         except BaseException:
             stop_process_tree(proc)
             raise
+    with log_path.open("rb") as saved_log:
+        saved_log.seek(max(0, saved_log.seek(0, 2)-8192))
+        tail = saved_log.read().decode("utf-8", errors="replace")[-4000:]
     return {"exit_code": proc.returncode, "timed_out": timed_out,
             "wall_time_seconds": time.monotonic()-start,
-            "log_tail": log_path.read_text(encoding="utf-8", errors="replace")[-4000:]}
+            "log_tail": tail}
 
 
 def junit_outcomes(path):
@@ -133,7 +136,7 @@ def validate_plan(repo, revision, recommendation):
     return plan
 
 
-def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pytest", duration_samples=None, adaptive=True):
+def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pytest", duration_samples=None, adaptive=True, preserve_order=False):
     """Adapt the remaining selected plan; never add unapproved tests to it."""
     budget = float(budget_seconds)
     if not math.isfinite(budget) or budget < 0:
@@ -161,7 +164,7 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
         if not eligible:
             reason = "remaining_tests_do_not_fit_conservative_estimates"
             break
-        if adaptive:
+        if adaptive and not preserve_order:
             eligible.sort(key=lambda r: (-int(r.get("is_direct_candidate", False)), -r["risk_score"]/conservative(r), r["test_file"]))
         record = eligible[0]
         pending.remove(record)

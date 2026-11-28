@@ -1,5 +1,9 @@
 # ChangeGuard - Complete Project Handoff
 
+> Historical snapshot. Phase counts, test counts and pending-work lists below
+> describe an earlier implementation. Start with README.md, PHASE9_IMPLEMENTATION.md
+> and PHASE10_REVIEW.md for the current product, verification and limitations.
+
 ## 1. Project identity
 
 **Post-audit note (latest):** The core Phase 1-4 pipeline is verified. The

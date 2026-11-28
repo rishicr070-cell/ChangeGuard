@@ -10,13 +10,25 @@ from .utils import ChangeGuardError, write_json
 
 
 def compare_runs(selected, full):
-    completed = full["valid_completed_run"] and selected.get("stop_reason") != "pytest_infrastructure_or_collection_error" and not any(r["outcome"] == "error" for r in full["outcomes"].values())
+    disagreements = sorted(name for name in selected["outcomes"] if name in full["outcomes"] and selected["outcomes"][name]["outcome"] != full["outcomes"][name]["outcome"])
+    absent = sorted(set(selected["outcomes"]) - set(full["outcomes"]))
+    invalid = []
+    if not full.get("valid_completed_run"):
+        invalid.append("Full-suite reference did not complete validly")
+    if selected.get("stop_reason") == "pytest_infrastructure_or_collection_error" or any(r["outcome"] == "error" for run in (selected, full) for r in run["outcomes"].values()):
+        invalid.append("Selected or full run contains collection/infrastructure errors")
+    if disagreements or absent:
+        invalid.append("Paired runs have inconsistent outcomes or test identities")
+    if any(not math.isfinite(run.get("wall_time_seconds", -1)) or run.get("wall_time_seconds", -1) < 0 for run in (selected, full)):
+        invalid.append("Invalid measured runtime")
+    completed = not invalid
     failures = {name for name, result in full["outcomes"].items() if result["outcome"] == "failed"} if completed else set()
     selected_failures = {name for name, result in selected["outcomes"].items() if result["outcome"] == "failed"}
     detected = failures & selected_failures
     full_test_ids = {name for name, result in full["outcomes"].items() if result["outcome"] in {"passed", "failed"}}
-    selected_ids = set(selected["outcomes"]) & full_test_ids
+    selected_ids = {name for name, result in selected["outcomes"].items() if result["outcome"] in {"passed", "failed"}} & full_test_ids
     return {"comparison_valid": completed,
+        "invalid_reasons": invalid,
         "regression_recall": len(detected)/len(failures) if completed and failures else None,
         "detected_failing_tests": sorted(detected) if completed else None,
         "missed_regression_failures": sorted(failures-detected) if completed else None,
@@ -28,7 +40,8 @@ def compare_runs(selected, full):
         "test_reduction": 1-len(selected_ids)/len(full_test_ids) if completed and full_test_ids else None,
         "time_saved_seconds": full["wall_time_seconds"]-selected["wall_time_seconds"] if completed else None,
         "time_saved_fraction": 1-selected["wall_time_seconds"]/full["wall_time_seconds"] if completed and full["wall_time_seconds"] > 0 else None,
-        "outcome_disagreements": sorted(name for name in selected["outcomes"] if name in full["outcomes"] and selected["outcomes"][name]["outcome"] != full["outcomes"][name]["outcome"]),
+        "outcome_disagreements": disagreements,
+        "selected_test_ids_absent_from_full_suite": absent,
         "selected_failures_absent_from_full_suite": sorted(selected_failures-set(full["outcomes"])),
         "metric_note": "Observed assertion-failure detection, not proof of newly introduced regressions. Ordering, flakiness and environment can affect paired runs. Incomplete full runs yield unavailable metrics."}
 
@@ -44,7 +57,7 @@ def aggregate_comparisons(reports):
 def run_execution(repo, revision, recommendation, output, budget_seconds=None,
         compare_full=False, full_timeout=300, setup_timeout=300,
         install_command="-m pip install -e . pytest", test_command="-m pytest",
-        python_executable=None, outcomes_path=None, adaptive=True):
+        python_executable=None, outcomes_path=None, adaptive=True, preserve_order=False):
     sha = resolve_commit(repo, revision)
     plan = validate_plan(repo, sha, recommendation)
     budget = recommendation.get("budget_seconds") if budget_seconds is None else budget_seconds
@@ -65,7 +78,7 @@ def run_execution(repo, revision, recommendation, output, budget_seconds=None,
         "Each file runs in a separate pytest process; this startup/isolation overhead is included in measured selected time."]}
     with execution_workspace(repo, sha, install_command, setup_timeout, python_executable) as (checkout, python, root, metadata):
         report["selected_environment"] = metadata
-        report["selected_run"] = run_plan(checkout, python, root, plan, budget, test_command, samples, adaptive)
+        report["selected_run"] = run_plan(checkout, python, root, plan, budget, test_command, samples, adaptive, preserve_order)
     write_json(output, report)  # Keep the selected results if a later full-suite setup fails.
     if compare_full:
         try:

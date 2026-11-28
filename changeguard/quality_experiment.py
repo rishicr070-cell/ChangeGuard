@@ -31,11 +31,10 @@ def group_key(row):
 
 
 def grouped_split(rows):
-    ordered = sorted(rows, key=lambda row: row.get("committed_at", ""))
-    keys = list(dict.fromkeys(group_key(row) for row in ordered))
-    validation = set(keys[max(1, int(len(keys) * .8)):])
-    return ([r for r in ordered if group_key(r) not in validation],
-            [r for r in ordered if group_key(r) in validation])
+    from .phase6 import temporal_partition
+    if any(not row.get("committed_at") or not row.get("commit_sha") or not row.get("repository_id") for row in rows):
+        raise ValueError("Chronological experiments require repository, commit and timestamp metadata")
+    return temporal_partition(rows)
 
 
 def task_balanced_weights(rows):

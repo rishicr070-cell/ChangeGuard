@@ -12,6 +12,7 @@ from .calibration import (
     evaluate_model_comprehensive,
     run_ablation_study,
 )
+from .evaluation_provenance import linked_groups, timestamp, training_provenance
 
 
 def task_groups(rows):
@@ -24,16 +25,17 @@ def partition_groups(rows):
 
 
 def temporal_partition(rows):
-    ordered = sorted(rows, key=lambda r: r.get("committed_at", ""))
-    keys = list(dict.fromkeys(partition_groups(ordered)))
+    ordered = sorted(rows, key=lambda r: timestamp(r["committed_at"]) if r.get("committed_at") else timestamp("1970-01-01"))
+    groups = linked_groups(ordered)
+    keys = list(dict.fromkeys(groups))
     if len(keys) < 2:
         raise ValueError("At least two tasks are required for temporal calibration")
     later = set(keys[max(1, int(len(keys)*.8)):])
-    pairs = list(zip(ordered, partition_groups(ordered), strict=False))
+    pairs = list(zip(ordered, groups, strict=True))
     training, validation = [r for r, k in pairs if k not in later], [r for r, k in pairs if k in later]
     if all(r.get("committed_at") for r in ordered):
-        boundary = min(r["committed_at"] for r in validation)
-        overlapping = {k for r, k in pairs if k not in later and r["committed_at"] > boundary}
+        boundary = min(timestamp(r["committed_at"]) for r in validation)
+        overlapping = {k for r, k in pairs if k not in later and timestamp(r["committed_at"]) >= boundary}
         training = [r for r, k in pairs if k not in later and k not in overlapping]
     return training, validation
 
@@ -51,9 +53,15 @@ def check_partitions(training, validation, test):
     # Synthetic unit fixtures may omit commit metadata. Real inputs must keep
     # entire tasks separate and their timestamps ordered across the boundary.
     if all(r.get("commit_sha") for part in (training, validation, test) for r in part):
-        sets = [set(partition_groups(part)) for part in (training, validation, test)]
+        groups = linked_groups(training + validation + test)
+        sets = [set(groups[:len(training)]), set(groups[len(training):len(training)+len(validation)]), set(groups[len(training)+len(validation):])]
         if any(sets[i] & sets[j] for i in range(3) for j in range(i+1, 3)):
             raise ValueError("Task/commit overlap across train, calibration, and test")
+    if all(r.get("committed_at") for part in (training, validation, test) for r in part):
+        if max(timestamp(r["committed_at"]) for r in training) >= min(timestamp(r["committed_at"]) for r in validation):
+            raise ValueError("Training and calibration dates overlap")
+        if {r.get("repository_id") for r in test} & {r.get("repository_id") for r in training + validation} and max(timestamp(r["committed_at"]) for r in validation) >= min(timestamp(r["committed_at"]) for r in test):
+            raise ValueError("Calibration and temporal test dates overlap")
 
 
 def _metrics(pipeline, rows, threshold):
@@ -105,6 +113,7 @@ def calibrate_fitted(pipeline, training, validation, method):
     threshold = _best_f1_threshold(_labels(validation), calibrated.predict_proba(_matrix(validation))[:, 1])
     guard = DistributionGuard().fit(_matrix(training))
     return {"pipeline": calibrated, "features": FEATURE_COLUMNS, "threshold": threshold,
+        "evaluation_provenance": training_provenance(training, validation),
         "calibration": {"method": method, "fit_diagnostics": asdict(diagnostics)},
         "distribution_guard": guard, "training_provenance": "temporal train/calibration; base estimator not refitted on calibration rows",
         "train_task_count": len(set(task_groups(training))),
@@ -120,11 +129,6 @@ def train(dataset_path, models_dir, reports_dir, method="isotonic", cv=None):
     validation = [r for r in rows if r.get("split") == "validation"]
     test = [r for r in rows if r.get("split") == "test"]
     check_partitions(training, validation, test)
-    if all(r.get("committed_at") for r in rows) and (
-        max(r["committed_at"] for r in training) > min(r["committed_at"] for r in validation)
-        or max(r["committed_at"] for r in validation) > min(r["committed_at"] for r in test)
-    ):
-        raise ValueError("Chronological split dates overlap")
     models_dir.mkdir(parents=True, exist_ok=True)
     result = {"models": {}, "calibration": {}, "comprehensive_metrics": {}, "uncalibrated_metrics": {},
         "ablations": {}, "confidence_intervals": {}, "dataset": str(dataset_path),

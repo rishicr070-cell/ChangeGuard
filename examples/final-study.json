@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "repetitions": 2,
+  "random_seeds": [17, 42, 91],
+  "case_selection": "Latest source-changing commit in each repository at study registration; selected without examining test outcomes. Small security utility, event signaling utility, and packaging infrastructure; not representative of all Python projects.",
+  "cases": [
+    {
+      "repository_id": "pallets/itsdangerous",
+      "repo": "https://github.com/pallets/itsdangerous.git",
+      "commit": "4bb03cd6819228f30079885297299fe568a62863",
+      "budget_seconds": 10,
+      "install_command": "-m pip install . pytest freezegun pytest-cov",
+      "test_command": "-m pytest",
+      "full_timeout": 180
+    },
+    {
+      "repository_id": "pallets-eco/blinker",
+      "repo": "https://github.com/pallets-eco/blinker.git",
+      "commit": "42561fdf065032f5c39aea04d8c3fb4db93f73f3",
+      "budget_seconds": 10,
+      "install_command": "-m pip install . pytest pytest-asyncio pytest-cov",
+      "test_command": "-m pytest -o asyncio_default_fixture_loop_scope=function",
+      "full_timeout": 180
+    },
+    {
+      "repository_id": "pypa/packaging",
+      "repo": "https://github.com/pypa/packaging.git",
+      "commit": "8fb1b46edad14e6fa2f0af581d65d7567f70e3b0",
+      "budget_seconds": 10,
+      "install_command": "-m pip install . pytest hypothesis pretend tomli_w pytest-cov",
+      "test_command": "-m pytest",
+      "full_timeout": 180
+    }
+  ]
+}

@@ -42,6 +42,10 @@ def main() -> int:
         fixture_code += '\nimport sys\nfrom changeguard.ci import main\nmeta=create(Path("/tmp/fixture"))\ncode=main(["--repo",meta["repo"],"--base",meta["base"],"--head",meta["head"],"--budget-seconds","30","--compare-full","--python",sys.executable,"--output-dir","/var/lib/changeguard/reports/smoke"])\nassert code==0\nr=json.loads(Path("/var/lib/changeguard/reports/smoke/ci-result.json").read_text())\nassert r["selected_count"]==1\nassert r["execution"]["comparison"]["comparison_valid"]\n'
         run("docker", "run", "--rm", args.image, "-c", fixture_code)
         report["execution"] = "passed"
+        final_code = fixture_code.split('\nimport sys\nfrom changeguard.ci import main', 1)[0]
+        final_code += '\nimport sys\nfrom changeguard.final_evaluation import run_study\nmeta=create(Path("/tmp/fixture"))\np=Path("/var/lib/changeguard/reports/final-manifest.json")\np.write_text(json.dumps({"schema_version":1,"repetitions":1,"random_seeds":[42],"cases":[{"repository_id":"synthetic/docker","evidence_kind":"synthetic_fixture","repo":meta["repo"],"commit":meta["head"],"budget_seconds":30,"python_executable":sys.executable}]}))\nreport=run_study(p,Path("/var/lib/changeguard/reports/final"))\nassert report["readiness"]["valid_repositories"]==1\nassert Path("/var/lib/changeguard/reports/final/time-saved.svg").is_file()\n'
+        run("docker", "run", "--rm", args.image, "-c", final_code)
+        report["final_reporting"] = "passed"
         run("docker", "run", "--detach", "--name", container, "--publish", "127.0.0.1::8501", args.image)
         started = True
         address = run("docker", "port", container, "8501/tcp").splitlines()[0]
