@@ -18,13 +18,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def is_workspace(url):
+def workspace_health(url):
     try:
         with urllib.request.urlopen(f"{url}/health", timeout=1) as response:
             data = json.load(response)
-        return isinstance(data, dict) and data.get("status") == "ready" and data.get("service") == "ChangeGuard Workspace"
+        if isinstance(data, dict) and data.get("status") == "ready" and data.get("service") == "ChangeGuard Workspace":
+            return data
     except (OSError, ValueError, urllib.error.URLError):
-        return False
+        pass
+    return None
+
+
+def is_workspace(url):
+    return workspace_health(url) is not None
+
+
+def current_identity():
+    sys.path.insert(0, str(ROOT))
+    from app.runtime_identity import source_identity
+    return source_identity(ROOT)
 
 
 def stop_server(server):
@@ -56,7 +68,13 @@ def main():
     if not 1 <= args.port <= 65535:
         parser.error("Port must be between 1 and 65535")
     url = f"http://127.0.0.1:{args.port}"
-    if is_workspace(url):
+    existing = workspace_health(url)
+    if existing:
+        if existing.get("runtime_id") != current_identity() or existing.get("project_root") != str(ROOT):
+            print("A different or older ChangeGuard server is already using this port.", flush=True)
+            print("Stop its console with Ctrl+C, then double-click Start_ChangeGuard.bat again.", flush=True)
+            print("Your saved jobs will be retained. Use --port 8502 to start separately.", flush=True)
+            return 1
         print(f"ChangeGuard is already running: {url}", flush=True)
         if not args.no_browser:
             webbrowser.open(url)

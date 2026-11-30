@@ -211,6 +211,79 @@ test("deleted jobs stop polling and release submission controls", async ({
   expect(polls).toBe(1);
 });
 
+test("documentation repositories explain missing tests and disable execution", async ({
+  page,
+}) => {
+  const repo = fs.mkdtempSync(
+    path.join(os.tmpdir(), "changeguard-docs-fixture-"),
+  );
+  fs.writeFileSync(path.join(repo, "example.py"), "answer = 42\n");
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: repo, stdio: "pipe" });
+  git("init");
+  git("config", "user.email", "ui-fixture@example.com");
+  git("config", "user.name", "UI fixture");
+  git("add", ".");
+  git("commit", "-m", "example code");
+  fs.writeFileSync(path.join(repo, "README.md"), "Documentation update\n");
+  git("add", ".");
+  git("commit", "-m", "documentation update");
+  await page.goto("/");
+  await expect(page.locator("#connection-label")).toHaveText(
+    "Engine connected",
+  );
+  await page.locator("#repository-input").fill(repo);
+  await page.locator('nav a[href="#planner"]').click();
+  await page.locator('[data-action="recommend"]').click();
+  await expect(
+    page.getByText("No pytest-style tests found", { exact: true }),
+  ).toBeVisible({ timeout: 40000 });
+  await expect(
+    page.getByText("A larger budget will not help.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "No executable test plan" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("link", { name: "Review & execute" }),
+  ).toHaveCount(0);
+});
+
+test("obsolete saved model settings migrate before submitting another plan", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "changeguard.workspace.v1",
+      JSON.stringify({
+        config: {
+          model_dir: "/old/saved-models",
+          model_name: "obsolete-model",
+        },
+      }),
+    ),
+  );
+  await page.route("**/api/workspace", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.model_directory_redirects = {
+      "/old/saved-models": "/current/models",
+    };
+    await route.fulfill({ json: catalog });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByText("Updated an obsolete saved model directory", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.locator('nav a[href="#planner"]').click();
+  await expect(page.locator('[data-config="model_dir"]')).toHaveValue(
+    "/current/models",
+  );
+  await expect(page.locator('[data-config="model_name"]')).toHaveValue("");
+});
+
 test("all pages fit a mobile viewport and keyboard navigation works", async ({
   page,
 }) => {

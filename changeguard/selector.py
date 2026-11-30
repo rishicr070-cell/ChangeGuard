@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import math
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import median
 from typing import Any
 
@@ -310,6 +310,8 @@ def recommend_tests(repo_path, revision, budget_seconds, model_dir, dataset_path
         coverage_path=None, outcomes_path=None, *, strategy="hybrid", top_k=10, min_risk=.05,
         unknown_duration_seconds=10., allow_cold_start=False, model_name=None, seed=42):
     _finite(budget_seconds, "budget_seconds")
+    from .git_analyser import resolve_commit
+    revision = resolve_commit(repo_path, revision)
     _finite(min_risk, "min_risk", 0, 1)
     if strategy not in STRATEGIES or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("Choose a supported strategy and a positive integer top_k.")
@@ -332,5 +334,14 @@ def recommend_tests(repo_path, revision, budget_seconds, model_dir, dataset_path
         model_name=model_name, use_ml=strategy in {"hybrid", "risk_aware", "top_k", "random"})
     modes = {c.scoring_mode for c in candidates}
     mode = next(iter(modes)) if len(modes) == 1 else "mixed_ml_and_dependency_fallback" if modes else "dependency_fallback"
-    return greedy_knapsack_selection(candidates, budget_seconds, scoring_mode=mode,
+    result = greedy_knapsack_selection(candidates, budget_seconds, scoring_mode=mode,
         strategy=strategy, top_k=top_k, min_risk=min_risk, seed=seed)
+    diagnostics = []
+    if not candidates:
+        diagnostics.append("No pytest-style test files were discovered at this revision. Check the repository and test discovery configuration; increasing the budget cannot create test candidates.")
+    if not model_dir.is_dir() and strategy in {"hybrid", "risk_aware", "top_k", "random"}:
+        diagnostics.append(f"Model directory does not exist: {model_dir}. ML is unavailable; dependency/coverage fallback was used.")
+    from .git_analyser import changed_file_records
+    if not any(record["path"].endswith(".py") for record in changed_file_records(repo_path, revision)):
+        diagnostics.append("This commit changes no Python files. Static Python dependency impact may be empty; choose a Python code change when evaluating impact-based selection.")
+    return replace(result, warnings=[*result.warnings, *diagnostics])

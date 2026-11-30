@@ -13,10 +13,12 @@ from pydantic import BaseModel, Field, field_validator
 from changeguard.config import DATASETS_DIR, MODELS_DIR, PROJECT_ROOT, REPORTS_DIR, REPOSITORIES_DIR
 
 from .jobs import JobQueue
+from .runtime_identity import source_identity
 
 STATIC = Path(__file__).parent / "static"
 queue = JobQueue()
 DEFAULT_MODELS = MODELS_DIR / "calibrated" if (MODELS_DIR / "calibrated").is_dir() else MODELS_DIR
+RUNTIME_ID = source_identity(PROJECT_ROOT)
 
 
 @asynccontextmanager
@@ -88,7 +90,10 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"status": "ready", "service": "ChangeGuard Workspace"}
+    return {
+        "status": "ready", "service": "ChangeGuard Workspace",
+        "runtime_id": RUNTIME_ID, "project_root": str(PROJECT_ROOT),
+    }
 
 
 @app.get("/api/workspace")
@@ -127,6 +132,9 @@ def workspace():
         "datasets": datasets,
         "dataset_summary": summary,
         "default_model_dir": str(DEFAULT_MODELS),
+        "model_directory_redirects": {
+            str(MODELS_DIR / "phase6-v2"): str(DEFAULT_MODELS)
+        } if DEFAULT_MODELS != MODELS_DIR and not (MODELS_DIR / "phase6-v2").exists() else {},
         "project_root": str(PROJECT_ROOT),
         "warnings": warnings,
     }

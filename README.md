@@ -79,6 +79,8 @@ start the frontend/backend and open the browser automatically. Keep its console
 open; press Ctrl+C to stop. It uses `.venv` when available, installs missing
 dependencies on first startup, and reopens an already-running workspace.
 For another port, run `Start_ChangeGuard.bat --port 8502`.
+If a server is running older application code, the launcher asks you to stop its
+console with Ctrl+C and relaunch; it will not silently reuse the outdated server.
 
 ```powershell
 git clone https://github.com/rishicr070-cell/ChangeGuard.git
@@ -669,6 +671,7 @@ Research directions include diverse independently held-out natural failures, rep
 | No models shown | Binaries are excluded; train bundles and select their directory |
 | Fallback despite models | Inspect history count, schema, distribution status and warnings |
 | Empty plan | Inspect roots, relevance, costs and budget; do not fabricate zero costs |
+| No pytest-style tests found | Choose a repository with Python tests or correct its discovery configuration; extra budget cannot create missing tests |
 | Coverage rejected | Check repository identity and first-parent revision; recollect incompatible mappings |
 | Historical setup fails | Customize dependencies/commands and external services; read collector summaries |
 | Negative time savings | Inspect per-file startup, fixtures and actual cost; retain the measured result |
