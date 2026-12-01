@@ -1,5 +1,13 @@
 # Model training, calibration and distribution checks
 
+## Expanded repository-disjoint training
+
+The active local corpus has 100 repositories, 1,317 tasks and 19,409 file-level labels. Five held-out folds fit on 65 repositories, calibrate on 15 and test on 20, rotating the test set across all 100. Final exported models fit on 80 repositories and calibrate on a distinct 20. Classifier fitting balances repository, task and observed class contributions.
+
+Three baselines and four calibrated variants are saved under `models/scope-100-reviewed/`. Expansion uses five static features shared by both label sources; other input-schema columns are ignored by the fitted models. The hybrid disables unsupported history evidence. Seven artifact load/probability checks and feature-invariance checks passed on 535 examples. The deployment activator validates data hashes and disjoint folds before updating web/CLI defaults.
+
+Generation dates are unavailable for the mutation tasks. Their timestamps are not invented, and chronological provenance remains unverified. This protocol is repository-disjoint, not temporal. Current evaluation and fitting receipts are local files in `reports/scope-100-reviewed/`; reproduction commands are in README.md.
+
 ## Implemented corrections
 
 - `calibrated_training.py` now owns chronological calibrated training and repository-held-out
@@ -51,7 +59,7 @@
   The Reports view finds nested reports, compares independent Brier/ECE against
   uncalibrated models, and plots held-out reliability curves with bin counts.
 
-## Verified outputs
+## Original chronological reference outputs
 
 Expanded corpus: 22,779 rows / 294 tasks / 12 repositories.
 Completed 12 repository-held-out folds using Platt calibration.

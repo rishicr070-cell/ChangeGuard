@@ -1,4 +1,6 @@
 
+from contextlib import suppress
+
 import numpy as np
 from test_pipeline import command, make_repository
 
@@ -47,6 +49,23 @@ def test_context_coverage_does_not_assign_other_tests_or_shared_setup_lines(tmp_
     result = context_coverage(data, tmp_path)
     assert result["tests/test_a.py"] == {"src/maths.py": {2}}
     assert result["tests/test_b.py"] == {"src/maths.py": {3}}
+
+
+def test_file_contexts_flush_at_file_boundaries_not_every_parameter(monkeypatch):
+    from types import SimpleNamespace
+
+    from changeguard import file_coverage_plugin as plugin
+    calls = []
+    collector = SimpleNamespace(switch_context=calls.append)
+    monkeypatch.setattr(plugin.coverage.Coverage, "current", lambda: collector)
+    items = [SimpleNamespace(nodeid=f"tests/test_a.py::test_case[{i}]") for i in range(100)]
+    items.append(SimpleNamespace(nodeid="tests/test_b.py::test_other"))
+    for index, item in enumerate(items):
+        protocol = plugin.pytest_runtest_protocol(item, items[index+1] if index+1 < len(items) else None)
+        next(protocol)
+        with suppress(StopIteration):
+            next(protocol)
+    assert calls == ["tests/test_a.py::file", "", "tests/test_b.py::file", ""]
 
 
 def test_weights_balance_tasks_and_classes():

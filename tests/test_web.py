@@ -15,6 +15,7 @@ from app.jobs import JobQueue
 def workspace(tmp_path, monkeypatch):
     queue = JobQueue(tmp_path / "jobs")
     monkeypatch.setattr(web, "queue", queue)
+    monkeypatch.setattr(web, "active_scope", lambda: {})
     with TestClient(web.app) as client:
         yield client, queue
     queue.executor.shutdown(wait=True, cancel_futures=True)
@@ -183,7 +184,7 @@ def test_evidence_collection_exposes_empty_and_partial_failure(workspace, tmp_pa
     ("train", "calibrated-evaluation.json"),
     ("evaluate", "cross-project-calibrated.json"),
 ])
-def test_model_jobs_use_selected_directory_and_retain_their_report(
+def test_model_jobs_keep_live_models_unchanged_and_retain_their_report(
     workspace, tmp_path, monkeypatch, action, report_name
 ):
     client, queue = workspace
@@ -192,7 +193,13 @@ def test_model_jobs_use_selected_directory_and_retain_their_report(
     model_dir = tmp_path / "selected-models"
 
     def fake_command(job, args, stage, timeout=1800, allowed=(0,)):
-        assert args[args.index("--model-dir") + 1] == str(model_dir)
+        if action == "train":
+            from changeguard.config import MODELS_DIR
+            candidate = __import__("pathlib").Path(args[args.index("--model-dir") + 1])
+            assert candidate.is_relative_to(MODELS_DIR / "candidates")
+            assert candidate != model_dir
+        else:
+            assert "--model-dir" not in args
         report_dir = __import__("pathlib").Path(args[args.index("--report-dir") + 1])
         assert report_dir == queue.directory / job["id"]
         assert args[0] == ("train-calibrated" if action == "train" else "evaluate-calibrated")

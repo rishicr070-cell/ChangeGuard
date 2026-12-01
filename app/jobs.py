@@ -390,11 +390,14 @@ class JobQueue:
                     config["dataset_path"],
                     "--method",
                     config["calibration_method"],
-                    "--model-dir",
-                    config["model_dir"],
                     "--report-dir",
                     str(directory),
                 ]
+                if action == "train":
+                    from changeguard.deployment import candidate_model_directory
+                    candidate = candidate_model_directory()
+                    args.extend(["--model-dir", str(candidate)])
+                    job["result"]["candidate_model_dir"] = str(candidate)
                 self.command(job, args, "Training and evaluating calibrated models", 7200)
                 source = directory / (
                     "calibrated-evaluation.json"

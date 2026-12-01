@@ -2,6 +2,12 @@
 
 ## Current evidence
 
+The expanded corpus has 100 repositories and 19,409 file-level labels. Five repository-held-out folds give mean F1 of 0.5016 (logistic regression), 0.4798 (random forest), 0.4798 (gradient boosting) and 0.4832 (hybrid); the dependency baseline is 0.4849. Logistic regression is modestly ahead on F1, while the other models do not consistently beat the baseline. The source mix includes publisher-validated synthetic faults, and task generation dates are unavailable.
+
+A separate common-feature transfer comparison on the original natural-bug holdouts increased average precision from 0.8666 to 0.8759 and top-25%-file selection recall from 0.4625 to 0.4875. This is a limited, modest gain, not evidence of global accuracy. Main metrics are in `reports/scope-100-reviewed/cross-project-calibrated.json`; transfer results are in `reports/scope-100-reviewed/natural-bug-transfer.json`.
+
+## Original case-level reference evidence
+
 The built benchmark has 22,779 labelled rows, 294 tasks, 12 repositories and
 961 positive rows. Current calibrated evaluation completes 12 repository-held-out
 folds. Its full model metrics are published in

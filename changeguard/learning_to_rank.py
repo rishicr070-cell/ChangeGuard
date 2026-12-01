@@ -7,6 +7,7 @@ and evaluate with ranking metrics (NDCG@k, recall@k, recall@budget).
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,16 +15,20 @@ import numpy as np
 
 try:  # Optional research dependencies; not required for the core CLI.
     import lightgbm as lgb
+except ImportError:  # pragma: no cover
+    lgb = None
+
+try:
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
 except ImportError:  # pragma: no cover - depends on local extras
-    lgb = torch = nn = F = None
+    torch = nn = F = None
 
 
 def _require_ltr_dependencies(*, lightgbm: bool = False) -> None:
-    if torch is None or (lightgbm and lgb is None):
-        packages = "torch lightgbm" if lightgbm else "torch"
+    if (lgb is None if lightgbm else torch is None):
+        packages = "lightgbm" if lightgbm else "torch"
         raise RuntimeError(f"Learning-to-rank support requires optional dependencies. Install with: pip install {packages}")
 
 
@@ -41,6 +46,8 @@ class ListNetLoss(nn.Module if nn is not None else object):
 
     def __init__(self, temperature: float = 1.0):
         _require_ltr_dependencies()
+        if not np.isfinite(temperature) or temperature <= 0:
+            raise ValueError("ListNet temperature must be positive and finite")
         super().__init__()
         self.temperature = temperature
 
@@ -82,7 +89,7 @@ class LambdaRankLoss(nn.Module if nn is not None else object):
         ideal_dcg = torch.sum(sorted_labels * discounts, dim=1) + 1e-8
 
         # Compute pairwise lambdas
-        loss = 0.0
+        loss = scores.sum() * 0
         for i in range(batch_size):
             # Pairwise comparisons
             score_i = scores[i]
@@ -95,7 +102,7 @@ class LambdaRankLoss(nn.Module if nn is not None else object):
                         # Compute lambda for this pair
                         score_diff = score_i[j] - score_i[k]
                         # Sigmoid of score difference
-                        lambda_jk = 1.0 / (1.0 + torch.exp(score_diff))
+                        lambda_jk = F.softplus(-score_diff)
                         # NDCG weight
                         dcg_j = label_i[j] * discounts[j]
                         dcg_k = label_i[k] * discounts[k]
@@ -136,6 +143,8 @@ def train_ltr_lightgbm(
 ) -> lgb.LGBMRanker:
     """Train LightGBM LambdaMART ranker."""
     _require_ltr_dependencies(lightgbm=True)
+    if not train_examples:
+        raise ValueError("At least one labelled ranking group is required")
     if params is None:
         params = {
             "objective": "lambdarank",
@@ -180,6 +189,8 @@ def train_ltr_neural(
 ) -> RankNet:
     """Train neural learning-to-rank model."""
     _require_ltr_dependencies()
+    if not train_examples or type(epochs) is not int or epochs < 1:
+        raise ValueError("Labelled ranking groups and positive epochs are required")
     input_dim = train_examples[0].features.shape[1]
     model = RankNet(input_dim)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
@@ -188,9 +199,10 @@ def train_ltr_neural(
         criterion = ListNetLoss()
     elif loss_type == "lambdarank":
         criterion = LambdaRankLoss()
-    else:
-        # Pairwise RankNet loss
+    elif loss_type == "pointwise":
         criterion = nn.BCEWithLogitsLoss()
+    else:
+        raise ValueError("Unsupported ranking loss; choose listnet, lambdarank or pointwise")
 
     # Convert to tensors
     X_train = torch.from_numpy(np.vstack([ex.features for ex in train_examples])).float()
@@ -249,7 +261,9 @@ def evaluate_ranking(
     k_values: list[int] = None,
 ) -> dict[str, float]:
     """Evaluate ranking model with NDCG@k, recall@k, etc."""
-    _require_ltr_dependencies()
+    neural = not hasattr(model, "predict")
+    if neural:
+        _require_ltr_dependencies()
     if k_values is None:
         k_values = [1, 3, 5, 10, 20]
 
@@ -257,9 +271,19 @@ def evaluate_ranking(
     all_recall = {k: [] for k in k_values}
 
     for ex in examples:
-        features_tensor = torch.from_numpy(ex.features).float().unsqueeze(0)
-        with torch.no_grad():
-            scores = model(features_tensor).squeeze().numpy()
+        if neural:
+            training = model.training
+            try:
+                model.eval()
+                features_tensor = torch.from_numpy(ex.features).float().unsqueeze(0)
+                with torch.no_grad():
+                    scores = model(features_tensor).detach().cpu().numpy().reshape(-1)
+            finally:
+                model.train(training)
+        else:
+            scores = np.asarray(model.predict(ex.features)).reshape(-1)
+        if scores.shape != ex.labels.shape or not np.isfinite(scores).all():
+            raise ValueError("Ranking scores must match the group's finite label vector")
 
         # Sort by predicted score
         ranked_indices = np.argsort(scores)[::-1]
@@ -267,12 +291,13 @@ def evaluate_ranking(
 
         # NDCG@k
         for k in k_values:
-            if k <= len(ranked_labels):
+            if len(ranked_labels):
+                count = min(k, len(ranked_labels))
                 # Compute DCG
-                dcg = np.sum(ranked_labels[:k] / np.log2(np.arange(2, k + 2)))
+                dcg = np.sum(ranked_labels[:count] / np.log2(np.arange(2, count + 2)))
                 # Ideal DCG
                 ideal_labels = np.sort(ex.labels)[::-1]
-                idcg = np.sum(ideal_labels[:k] / np.log2(np.arange(2, k + 2)))
+                idcg = np.sum(ideal_labels[:count] / np.log2(np.arange(2, count + 2)))
                 ndcg = dcg / idcg if idcg > 0 else 0.0
                 all_ndcg[k].append(ndcg)
 
@@ -306,8 +331,9 @@ def build_ranking_examples_from_dataset(
     # Group by commit
     commit_groups = defaultdict(list)
     for row in rows:
-        if row.get("split") == split:
-            commit_groups[row["commit_sha"]].append(row)
+        if row.get("split") == split and str(row.get("label_available", "1")) == "1":
+            key = (row.get("repository_id", ""), row.get("task_id") or row["commit_sha"])
+            commit_groups[key].append(row)
 
     examples = []
     FEATURE_COLUMNS = [
@@ -333,14 +359,14 @@ def build_ranking_examples_from_dataset(
         ], dtype=float)
 
         labels = np.array([
-            int(float(row.get("label_test_failed", 0)))
+            int(float(row["label_test_failed"]))
             for row in commit_rows
         ], dtype=float)
 
         test_files = [row["test_file"] for row in commit_rows]
 
         examples.append(RankingExample(
-            commit_id=commit_sha,
+            commit_id=json.dumps(commit_sha),
             features=features,
             labels=labels,
             test_files=test_files,

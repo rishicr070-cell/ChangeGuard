@@ -9,7 +9,8 @@ from typing import Any
 
 import yaml
 
-from .config import DATA_DIR, MODELS_DIR
+from .config import DATA_DIR
+from .deployment import default_model_directory
 
 
 @dataclass
@@ -26,10 +27,11 @@ class BudgetConfig:
     default_budget_seconds: float = 120
     max_budget_seconds: float = 86400
     min_budget_seconds: float = 0.01
+    process_overhead_seconds: float = 1.0
 
 @dataclass
 class ModelConfig:
-    model_dir: str = str(MODELS_DIR)
+    model_dir: str = field(default_factory=default_model_directory)
     calibration_method: str = "isotonic"
     fallback_policy: str = "dependency_only"
     uncertainty_threshold: float = 1.0
@@ -78,7 +80,7 @@ class ChangeGuardConfig:
         for key in ("test_command", "install_command"):
             if not isinstance(getattr(self.repository, key), str) or not getattr(self.repository, key).strip():
                 raise ValueError(f"repository.{key} must be a nonempty string")
-        for section, names in ((self.budget, ("default_budget_seconds", "min_budget_seconds", "max_budget_seconds")),
+        for section, names in ((self.budget, ("default_budget_seconds", "min_budget_seconds", "max_budget_seconds", "process_overhead_seconds")),
                                (self.cache, ("max_age_days", "max_size_gb"))):
             for key in names:
                 value = getattr(section, key)

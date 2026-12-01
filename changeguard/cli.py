@@ -117,8 +117,9 @@ def build_parser() -> argparse.ArgumentParser:
     coverage_parser.add_argument("--install-command", default=None, help="Arguments after venv Python used to install target dependencies")
     coverage_parser.add_argument("--test-command", default=None, help="Arguments after venv Python used to run pytest")
     coverage_parser.add_argument("--timeout", type=int, default=900, help="Timeout in seconds for test command")
-    coverage_parser.add_argument("--per-test", action="store_true", default=True, help="Legacy compatibility flag; collection always uses per-test execution contexts in one run")
-    coverage_parser.add_argument("--no-per-test", action="store_false", dest="per_test", help="Legacy compatibility flag; collection always uses per-test execution contexts in one run")
+    coverage_parser.add_argument("--context-granularity", choices=("file", "test"), default="file", help="File contexts scale to parameterized suites; test contexts retain individual case attribution")
+    coverage_parser.add_argument("--per-test", action="store_true", default=True, help="Legacy compatibility flag; use --context-granularity to choose attribution")
+    coverage_parser.add_argument("--no-per-test", action="store_false", dest="per_test", help="Legacy compatibility flag; use --context-granularity to choose attribution")
 
     recommend_parser = subparsers.add_parser("recommend", help="recommend tests to run within a CI time budget")
     recommend_parser.add_argument("--repo", required=True, help="Local Git repository path or public Git URL")
@@ -207,9 +208,14 @@ def main(argv: list[str] | None = None) -> int:
                            ("method", config.model.calibration_method)):
             if hasattr(args, key) and getattr(args, key) is None:
                 setattr(args, key, value)
-        if hasattr(args, "model_dir") and args.model_dir is None:
-            path = Path(config.model.model_dir).expanduser()
-            args.model_dir = (repository_path / path if repository_path and not path.is_absolute() else path).resolve()
+        # Evaluation is read-only unless an export directory is explicit.
+        if hasattr(args, "model_dir") and args.model_dir is None and args.command != "evaluate-calibrated":
+            if args.command == "train-calibrated":
+                from .deployment import candidate_model_directory
+                args.model_dir = candidate_model_directory()
+            else:
+                path = Path(config.model.model_dir).expanduser()
+                args.model_dir = (repository_path / path if repository_path and not path.is_absolute() else path).resolve()
         if args.command == "recommend" and args.budget_seconds is None:
             args.budget_seconds = config.budget.default_budget_seconds
         budget = getattr(args, "budget_seconds", None)
@@ -264,7 +270,7 @@ def _execute(args) -> int:
             return 0
         elif args.command == "collect-coverage":
             repository = open_repository(args.repo)
-            report = collect_coverage(repository.path, args.commit, args.test_command, args.timeout, args.per_test, args.install_command)
+            report = collect_coverage(repository.path, args.commit, args.test_command, args.timeout, args.per_test, args.install_command, args.context_granularity)
             output_path = args.output
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
@@ -303,6 +309,7 @@ def _execute(args) -> int:
                         "cochange_frequency": c.cochange_frequency,
                         "explanation": c.explanation_parts,
                         "duration_source": c.duration_source,
+                        "estimated_process_overhead_seconds": c.estimated_process_overhead_seconds,
                         "scoring_mode": c.scoring_mode,
                         "predicted_failure_probability": c.failure_probability,
                         "calibrated": c.is_calibrated,

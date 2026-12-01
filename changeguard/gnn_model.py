@@ -102,15 +102,17 @@ class HeterogeneousGNN(nn.Module if nn is not None else object):
 
         # Message passing layers
         for i, conv in enumerate(self.convs):
-            h_dict = conv(h_dict, edge_index_dict)
+            h_dict = {**h_dict, **conv(h_dict, edge_index_dict)}
             h_dict = {k: F.relu(v) for k, v in h_dict.items()}
             if i < self.num_layers - 1:
                 h_dict = {k: F.dropout(v, p=self.dropout, training=self.training) for k, v in h_dict.items()}
 
         # Only predict for test nodes
-        test_embeddings = h_dict.get("test", torch.empty(0, self.test_head[0].in_features))
+        test_embeddings = h_dict.get("test")
+        if test_embeddings is None:
+            raise ValueError("A test-node feature matrix is required")
         if test_embeddings.numel() == 0:
-            return torch.empty(0, 1)
+            return test_embeddings.new_empty((0, 1))
 
         logits = self.test_head(test_embeddings)
         return torch.sigmoid(logits)
@@ -129,17 +131,15 @@ def build_heterogeneous_graph(
     """
     _require_gnn_dependencies()
     from .change_analyser import build_change_report
-    from .dependency_analyser import build_dependency_graph
     from .git_analyser import history, resolve_commit
-    from .test_discovery import discover
+    from .git_snapshot import python_snapshot
 
-    sources, tests = discover(repo_path)
-    graph = build_dependency_graph(repo_path)
     sha = resolve_commit(repo_path, revision)
+    sources, tests, graph = python_snapshot(repo_path, sha)
     change = build_change_report(repo_path, sha, sources, tests, graph)
 
     # Collect historical data
-    commits = list(reversed(history(repo_path, history_limit)))
+    commits = list(reversed(history(repo_path, history_limit, sha)))
 
     # Node mappings
     commit_nodes = {str(c["sha"]): i for i, c in enumerate(commits)}
@@ -153,7 +153,7 @@ def build_heterogeneous_graph(
         changed = c.get("changed_files", [])
         commit_features.append([
             len(changed),
-            1.0 if len(c.get("message", "")) > 100 else 0.0,
+            0.0,  # Merge status is unavailable in this experimental graph schema.
             len(c.get("message", "")),
             0.0,  # time_since_prev - would need timestamp diff
         ])
@@ -168,7 +168,7 @@ def build_heterogeneous_graph(
             0.0,  # num_functions - would need AST
             0.0,  # loc
         ])
-    file_features = np.array(file_features, dtype=np.float32)
+    file_features = np.array(file_features, dtype=np.float32).reshape(-1, 4)
 
     # Test features: [dependency_distance, is_direct, is_indirect, historical_failure_rate]
     test_features = []
@@ -182,7 +182,7 @@ def build_heterogeneous_graph(
             1.0 if t in indirect else 0.0,
             0.0,  # historical_failure_rate - would need history
         ])
-    test_features = np.array(test_features, dtype=np.float32)
+    test_features = np.array(test_features, dtype=np.float32).reshape(-1, 4)
 
     # Build edge indices
     edge_index_dict = {}
@@ -196,6 +196,12 @@ def build_heterogeneous_graph(
                     import_edges.append([file_nodes[importer], file_nodes[imp]])
     if import_edges:
         edge_index_dict[("file", "imports", "file")] = torch.tensor(import_edges, dtype=torch.long).t()
+        edge_index_dict[("file", "imported_by", "file")] = torch.tensor(import_edges, dtype=torch.long).t().flip(0)
+
+    # Link the two representations of each test file; this is identity, not coverage.
+    edge_index_dict[("file", "represents", "test")] = torch.tensor(
+        [[file_nodes[test], index] for test, index in test_nodes.items()], dtype=torch.long
+    ).reshape(-1, 2).t()
 
     # Commit -> File: changed
     commit_file_edges = []
@@ -247,7 +253,7 @@ def train_gnn(
     """Train the heterogeneous GNN."""
     _require_gnn_dependencies()
     # Get metadata
-    metadata = data.metadata()
+    _, metadata = data.metadata()
 
     # Input channels per node type
     in_channels = {node_type: data[node_type].x.shape[1] for node_type in data.node_types}
@@ -256,32 +262,41 @@ def train_gnn(
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     # Labels for test nodes
-    test_labels = torch.from_numpy(labels.get("test", np.zeros(data["test"].x.shape[0]))).float()
+    test_labels = _observed_test_labels(data, labels)
 
     model.train()
     for _epoch in range(epochs):
         optimizer.zero_grad()
         out = model(data.x_dict, data.edge_index_dict)
         if out.numel() > 0 and test_labels.numel() > 0:
-            loss = F.binary_cross_entropy(out.squeeze(), test_labels)
+            loss = F.binary_cross_entropy(out.reshape(-1), test_labels)
             loss.backward()
             optimizer.step()
 
     return model
 
 
-def evaluate_gnn(model: HeterogeneousGNN, data: HeteroData, labels: dict[str, np.ndarray]) -> dict[str, float]:
+def _observed_test_labels(data, labels):
+    if "test" not in labels:
+        raise ValueError("Observed test labels are required; missing labels cannot become passing outcomes")
+    values = np.asarray(labels["test"])
+    if values.shape != (data["test"].x.shape[0],) or not np.isin(values, [0, 1]).all():
+        raise ValueError("One observed binary label per test node is required")
+    return torch.from_numpy(values).float().to(data["test"].x.device)
+
+
+def evaluate_gnn(model: HeterogeneousGNN, data: HeteroData, labels: dict[str, np.ndarray]) -> dict[str, float | None]:
     """Evaluate GNN on test set."""
     _require_gnn_dependencies()
     model.eval()
     with torch.no_grad():
         out = model(data.x_dict, data.edge_index_dict)
-        test_labels = torch.from_numpy(labels.get("test", np.zeros(data["test"].x.shape[0]))).float()
+        test_labels = _observed_test_labels(data, labels)
 
         if out.numel() == 0 or test_labels.numel() == 0:
-            return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "roc_auc": 0.0}
+            return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "roc_auc": None}
 
-        preds = (out.squeeze() >= 0.5).float()
+        preds = (out.reshape(-1) >= 0.5).float()
         tp = (preds * test_labels).sum().item()
         fp = (preds * (1 - test_labels)).sum().item()
         fn = ((1 - preds) * test_labels).sum().item()
@@ -290,7 +305,7 @@ def evaluate_gnn(model: HeterogeneousGNN, data: HeteroData, labels: dict[str, np
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
 
-        # ROC-AUC would need sklearn
-        roc_auc = 0.0
+        from sklearn.metrics import roc_auc_score
+        roc_auc = float(roc_auc_score(test_labels.cpu().numpy(), out.reshape(-1).cpu().numpy())) if len(torch.unique(test_labels)) == 2 else None
 
         return {"precision": precision, "recall": recall, "f1": f1, "roc_auc": roc_auc}

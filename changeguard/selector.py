@@ -33,6 +33,7 @@ class TestCandidate:
     distribution_score: float | None = None
     model_threshold: float | None = None
     calibration_summary: dict = field(default_factory=dict)
+    estimated_process_overhead_seconds: float = 0.0
 
     __test__ = False
 
@@ -172,7 +173,8 @@ def build_candidates(repo_path, revision, model_artifacts, feature_rows,
     from .git_snapshot import python_snapshot
     from .model import FEATURE_COLUMNS, _matrix
     from .utils import stable_id
-    config = current_config(repo_path).model
+    effective_config = current_config(repo_path)
+    config = effective_config.model
     if _finite(unknown_duration_seconds, "unknown_duration_seconds") <= 0:
         raise ValueError("unknown_duration_seconds must be positive")
     sha = resolve_commit(repo_path, revision)
@@ -281,6 +283,10 @@ def build_candidates(repo_path, revision, model_artifacts, feature_rows,
         duration = _finite(duration, f"duration for {test}")
         if duration <= 0:
             raise ValueError(f"Duration for {test} must be positive")
+        overhead = effective_config.budget.process_overhead_seconds if source in {"historical_outcomes", "parent_coverage"} else 0.0
+        duration += overhead
+        if overhead:
+            notes.append(f"Includes {overhead:g}s configured per-file process overhead; this allowance is an estimate, not a measurement.")
         parts = [f"{'Direct' if direct else 'Indirect' if indirect else 'No'} static dependency link (distance={depth})",
                  f"Prior changed-line coverage: {fraction:.1%}",
                  f"{'Model risk score:' if ml else 'Heuristic relevance score:'} {risk:.3f}",
@@ -291,7 +297,7 @@ def build_candidates(repo_path, revision, model_artifacts, feature_rows,
         candidates.append(TestCandidate(test, risk, duration, depth, direct, indirect, fraction,
             historical_rate, int(row.get("historical_cochange_frequency") or 0), parts, source, mode, tuple(notes),
             float(predictions[index]) if ml else None, bool(calibrated and ml), not has_history,
-            ood, distribution_score, model_threshold, calibration_summary if ml else {}))
+            ood, distribution_score, model_threshold, calibration_summary if ml else {}, overhead))
     return candidates
 
 

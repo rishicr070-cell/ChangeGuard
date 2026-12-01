@@ -135,7 +135,8 @@ def test_real_final_study_preserves_missing_methods_and_exports_actual_results(t
     output = tmp_path / "evaluation"
     report = run_study(manifest, output)
     assert {r["method"] for r in report["trials"]} == set(METHODS)
-    assert "tests/conftest.py" in report["cases"][0]["excluded_static_candidates"]
+    # Collection helpers are no longer proposed as executable test files.
+    assert "tests/conftest.py" not in report["cases"][0]["excluded_static_candidates"]
     assert all(
         report["summary"][m]["valid_trials"] == 1
         for m in ("full_suite", "random", "dependency_only")
@@ -171,7 +172,7 @@ def test_adaptive_execution_preserves_random_or_baseline_plan_order(monkeypatch,
 
     seen = []
 
-    def execute(args, cwd, timeout, log):
+    def execute(args, cwd, timeout, log, env=None):
         seen.append(next(str(arg) for arg in args if str(arg) in {"first.py", "second.py"}))
         xml = next(arg.split("=", 1)[1] for arg in args if str(arg).startswith("--junitxml="))
         Path(xml).write_text(
@@ -221,6 +222,17 @@ def test_coverage_uses_source_contexts_and_ignores_report_fail_under(monkeypatch
     monkeypatch.setattr(collector.subprocess, "run", export)
     mapping, _, _ = collector._run_with_coverage(repo, environment, "-m pytest", 2, "file")
     assert mapping == {"tests/test_maths.py": {"src/maths.py": {2}}}
+
+
+def test_coverage_rejects_interrupted_run_without_junit(monkeypatch, tmp_path):
+    from changeguard import coverage_collector as collector
+    from changeguard.utils import ChangeGuardError
+    repo = make_repository(tmp_path)
+    environment = tmp_path / "env"
+    environment.mkdir()
+    monkeypatch.setattr(collector, "execute_process", lambda *a, **k: {"exit_code": 1, "timed_out": False, "log_tail": "interrupted"})
+    with pytest.raises(ChangeGuardError, match="completed JUnit"):
+        collector._run_with_coverage(repo, environment, "-m pytest", 2, "file")
 
 
 def test_preparation_retains_other_cases_and_records_timeout(monkeypatch, tmp_path):

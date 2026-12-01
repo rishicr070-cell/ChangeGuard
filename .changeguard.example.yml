@@ -38,6 +38,9 @@ budget:
   # Minimum allowed budget
   min_budget_seconds: 10
 
+  # Estimated process/pytest startup allowance added to historical case durations
+  process_overhead_seconds: 1
+
 model:
   # Directory for trained model artifacts
   model_dir: "models"

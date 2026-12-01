@@ -1,8 +1,22 @@
 # Datasets, labels and collection
 
-## Labelled benchmark
+## Expanded file-level corpus
 
-The current feature corpus contains 22,779 labelled commit/test rows from 294
+The active local training corpus contains **19,409 test-file examples**, **1,317 tasks**, **100 upstream repositories** and **4,022 failing-file labels**. Its audit reports zero duplicate keys and 1,039 tasks with both file-level outcomes. There are 335 natural-bug file aggregates from 12 repositories and 19,074 publisher-validated synthetic mutation examples from 88 additional repositories.
+
+Source: [SWE-smith Python](https://huggingface.co/datasets/SWE-bench/SWE-smith-py), revision `77cab9055d42ab4a5c25c89a8f937096db13558e`. The local source manifest retains Parquet SHA-256 hashes and the profile metadata hash. Tasks retain canonical upstream identity, immutable source commit and source-record hash. Forks in the publisher's namespace are mapped to their original projects rather than counted as additional projects.
+
+The importer reads source as data, applies validated bug patches for static feature extraction, restores source bytes, and excludes unresolved or unusable tasks. It does not install or execute these 100 repositories locally. Unknown outcomes remain unknown. File labels are positive when an observed case in that file fails; otherwise observed passing files supply negatives.
+
+The integrity review excluded 10 mutation tasks with failing identities that did not resolve to existing pinned Python files. This removed 144 rows, including 12 positive rows. The original dataset and experiment remain preserved. The deployed labels cover the supported pytest file inventory: publisher failures in existing doctest modules or package initializer files outside that inventory are excluded from this prediction target. These metrics do not measure recall over every test mechanism in the publisher's harness.
+
+Training projects all sources onto the same five static signals. It omits source-specific historical signals rather than letting their availability reveal label origin. Generation timestamps are unavailable and remain blank. Evaluation uses repository-disjoint folds, not invented chronological ordering. Labels are conditional on known bug tasks, not representative arbitrary-commit CI failure rates.
+
+Assets: `data/datasets/scope-100-reviewed.csv`, its summary, `data/scope-expansion/source-manifest.json`, `reports/code-review/dataset-audit.json` and `reports/scope-100-reviewed/cross-project-calibrated.json`. Archives and extracted source retain their upstream licenses and are not redistributed in the source repository.
+
+## Original natural-bug reference benchmark
+
+The original reference corpus contains 22,779 labelled commit/test rows from 294
 usable tasks across 12 SWE-bench Lite repositories. It contains 961 positive
 rows and 251 tasks retaining both observed classes. Of 300 downloaded tasks,
 six produced no usable resolved rows. Unresolvable/ambiguous identifiers are
@@ -44,6 +58,20 @@ python scripts/audit_dataset.py data/datasets/swe-bench-expanded.csv --output re
 Extraction reads historical source from Git objects, caches unchanged AST import
 analysis, and can resume completed tasks with input-hash checks. Class/method and
 unambiguous bare-function identifiers are normalized to actual test files.
+
+## Evaluate the repository expansion
+
+Once the expansion CSV is available, compare training on the original real-bug
+benchmark with training on the original plus synthetic mutation examples.
+
+```powershell
+python -m changeguard.scope_evaluation --baseline data/datasets/swe-bench-expanded.csv --expanded data/datasets/scope-100-reviewed.csv --output reports/scope-100-reviewed/natural-bug-transfer.json
+```
+
+Both runs use test-file labels and the same held-out real-bug repositories.
+The augmented run gives each data source equal total training weight.
+The report includes per-repository average precision and failure recall at
+fixed test budgets. The command writes a report only.
 
 ## Real outcomes and coverage
 

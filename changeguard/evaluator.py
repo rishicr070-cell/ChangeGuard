@@ -5,7 +5,7 @@ import math
 
 from .feature_builder import _outcomes_by_test_file
 from .git_analyser import history, resolve_commit
-from .runner import execution_workspace, full_suite, run_plan, validate_plan
+from .runner import collect_inventory, execution_workspace, full_suite, run_plan, validate_plan
 from .utils import ChangeGuardError, write_json
 
 
@@ -77,8 +77,19 @@ def run_execution(repo, revision, recommendation, output, budget_seconds=None,
         "execution_granularity": "test_file", "warnings": ["Setup time is reported separately and excluded from the execution budget.",
         "Each file runs in a separate pytest process; this startup/isolation overhead is included in measured selected time."]}
     with execution_workspace(repo, sha, install_command, setup_timeout, python_executable) as (checkout, python, root, metadata):
+        inventory = collect_inventory(checkout, python, root, test_command, setup_timeout)
+        metadata["collection_wall_time_seconds"] = inventory["wall_time_seconds"]
+        metadata["setup_wall_time_seconds"] += inventory["wall_time_seconds"]
+        report["test_inventory"] = inventory
+        active = set(inventory["files"])
+        report["excluded_plan_files"] = [r["test_file"] for r in plan if r["test_file"] not in active]
+        if report["excluded_plan_files"]:
+            report["warnings"].append(f"Excluded {len(report['excluded_plan_files'])} planned file(s): the configured pytest command collected no active cases from them. See excluded_plan_files.")
+        runnable = [r for r in plan if r["test_file"] in active]
         report["selected_environment"] = metadata
-        report["selected_run"] = run_plan(checkout, python, root, plan, budget, test_command, samples, adaptive, preserve_order)
+        report["selected_run"] = run_plan(checkout, python, root, runnable, budget, test_command, samples, adaptive, preserve_order)
+        if plan and not runnable:
+            report["selected_run"]["stop_reason"] = "no_runnable_tests_collected"
     write_json(output, report)  # Keep the selected results if a later full-suite setup fails.
     if compare_full:
         try:

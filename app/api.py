@@ -70,6 +70,7 @@ class CollectCoverageRequest(BaseModel):
     test_command: str = "-m pytest"
     timeout: int = Field(default=900, gt=0)
     per_test: bool = True
+    context_granularity: Literal["file", "test"] = "file"
 
 
 class RecommendRequest(BaseModel):
@@ -238,6 +239,7 @@ def collect_coverage(request: CollectCoverageRequest):
         "--output", request.output_path,
         "--test-command", request.test_command,
         "--timeout", str(request.timeout),
+        "--context-granularity", request.context_granularity,
     ]
     if not request.per_test:
         args.append("--no-per-test")

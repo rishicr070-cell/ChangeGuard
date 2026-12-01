@@ -88,10 +88,14 @@ def fit_bundle(template, training, validation, method):
 
 class HybridProbabilityModel:
     """A fixed evidence mixture; calibration is applied to the whole mixture."""
-    def __init__(self, model, training):
+    def __init__(self, model, training, history_weight=.1):
         from .model import FEATURE_COLUMNS
         self.model = model
         self.columns = FEATURE_COLUMNS
+        if not 0 <= history_weight <= .8:
+            raise ValueError("Hybrid history weight must be between 0 and .8")
+        self.history_weight = history_weight
+        self.model_weight = .8 - history_weight
         self.history_scale = max(1., float(self._history(training).max()))
 
     def _history(self, X):
@@ -102,7 +106,7 @@ class HybridProbabilityModel:
         indirect = X[:, self.columns.index("test_is_indirect_candidate")] > 0
         distance = np.maximum(1, X[:, self.columns.index("dependency_distance")])
         dependency = np.where(direct, 1., np.where(indirect, 1/(1+distance), 0.))
-        scores = .7*self.model.predict_proba(X)[:, 1] + .2*dependency + .1*np.clip(self._history(X)/self.history_scale, 0, 1)
+        scores = getattr(self, "model_weight", .7)*self.model.predict_proba(X)[:, 1] + .2*dependency + getattr(self, "history_weight", .1)*np.clip(self._history(X)/self.history_scale, 0, 1)
         return np.column_stack([1-scores, scores])
 
 
@@ -121,10 +125,15 @@ def calibrate_fitted(pipeline, training, validation, method):
 
 
 def train(dataset_path, models_dir, reports_dir, method="isotonic", cv=None):
+    from .deployment import protect_active_directory
+    protect_active_directory(models_dir)
     from .model import _labelled, _labels, _matrix, _pipelines, load_dataset
     if cv is not None:
         raise ValueError("--cv is unsupported; use the dedicated temporal calibration split")
     rows = _labelled(load_dataset(dataset_path))
+    if rows and {row.get("split_strategy") for row in rows} == {"repository_disjoint"}:
+        from .scope_training import train as train_scope
+        return train_scope(dataset_path, reports_dir=reports_dir, models_dir=models_dir, method=method)
     training = [r for r in rows if r.get("split") == "train"]
     validation = [r for r in rows if r.get("split") == "validation"]
     test = [r for r in rows if r.get("split") == "test"]
@@ -161,6 +170,9 @@ def train(dataset_path, models_dir, reports_dir, method="isotonic", cv=None):
 
 
 def cross_project(dataset_path, reports_dir, models_dir=None, method="isotonic"):
+    if models_dir is not None:
+        from .deployment import protect_active_directory
+        protect_active_directory(models_dir)
     from .model import (
         _dependency_scores,
         _history_scores,
@@ -172,6 +184,9 @@ def cross_project(dataset_path, reports_dir, models_dir=None, method="isotonic")
         load_dataset,
     )
     rows = _labelled(load_dataset(dataset_path))
+    if rows and {row.get("split_strategy") for row in rows} == {"repository_disjoint"}:
+        from .scope_training import train as train_scope
+        return train_scope(dataset_path, reports_dir=reports_dir, models_dir=models_dir, export=models_dir is not None, method=method)
     if any(not r.get("repository_id") or not r.get("commit_sha") or not r.get("committed_at") for r in rows):
         raise ValueError("Cross-project calibration requires repository, commit and timestamp metadata on every row")
     repositories = sorted({r.get("repository_id") for r in rows if r.get("repository_id")})

@@ -54,6 +54,18 @@ def test_config_discovery_and_immutable_snapshot_agree(tmp_path):
     assert "vendor/ignored.py" not in graph
 
 
+def test_test_helpers_remain_in_graph_but_are_not_executable_candidates(tmp_path):
+    repo = make_repository(tmp_path)
+    for name in ("conftest.py", "strategies.py"):
+        (repo / "tests" / name).write_text("pass\n", encoding="utf-8")
+    command(["git", "add", "."], repo)
+    command(["git", "commit", "-m", "test helpers"], repo)
+    sources, tests, graph = python_snapshot(repo, "HEAD")
+    assert tests == ["tests/test_maths.py"]
+    assert {"tests/conftest.py", "tests/strategies.py"}.issubset(sources)
+    assert {"tests/conftest.py", "tests/strategies.py"}.issubset(graph)
+
+
 def test_cache_enforces_age_size_and_disabled_policy(tmp_path):
     policy = CacheConfig(cache_dir=str(tmp_path / "cache"), max_age_days=1, max_size_gb=100 / 1024**3)
     cache = SnapshotCache(policy, tmp_path)

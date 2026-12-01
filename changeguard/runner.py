@@ -1,4 +1,5 @@
 """Explicit pytest execution with adaptive scheduling and process-tree deadlines."""
+import json
 import math
 import os
 import re
@@ -136,6 +137,23 @@ def validate_plan(repo, revision, recommendation):
     return plan
 
 
+def collect_inventory(checkout, python, root, test_command, timeout):
+    """Collect identities only, with the exact test selection options; no labels."""
+    command = shlex.split(test_command)
+    if command[:2] != ["-m", "pytest"]:
+        raise ValueError("Test command must start with '-m pytest'")
+    plugin = root / "changeguard_collection_inventory.py"
+    plugin.write_text(Path(__file__).with_name("collection_plugin.py").read_text(encoding="utf-8"), encoding="utf-8")
+    output = root / "inventory.json"
+    environment = {**os.environ, "PYTHONPATH": str(root) + os.pathsep + os.environ.get("PYTHONPATH", ""),
+                   "CHANGEGUARD_INVENTORY_FILE": str(output)}
+    process = execute_process([str(python), *command, f"--rootdir={checkout}", "--collect-only", "-q",
+                               "-p", "changeguard_collection_inventory"], checkout, timeout, root / "collection.log", env=environment)
+    if process["timed_out"] or process["exit_code"] not in (0, 5) or not output.exists():
+        raise ChangeGuardError(f"Test inventory collection failed: {process['log_tail']}")
+    return {**json.loads(output.read_text(encoding="utf-8")), "wall_time_seconds": process["wall_time_seconds"]}
+
+
 def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pytest", duration_samples=None, adaptive=True, preserve_order=False):
     """Adapt the remaining selected plan; never add unapproved tests to it."""
     budget = float(budget_seconds)
@@ -145,11 +163,22 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
     if command[:2] != ["-m", "pytest"]:
         raise ValueError("Test command must start with '-m pytest'")
     samples = duration_samples or {}
-    ranges = {r["test_file"]: duration_range(samples.get(r["test_file"], []), r["estimated_duration"]) for r in plan}
+    plugin = root / "changeguard_collection_inventory.py"
+    plugin.write_text(Path(__file__).with_name("collection_plugin.py").read_text(encoding="utf-8"), encoding="utf-8")
+    ranges, body_costs, allowances = {}, {}, {}
+    for record in plan:
+        name = record["test_file"]
+        body_costs[name] = bool(samples.get(name)) or record.get("duration_source") in {"historical_outcomes", "parent_coverage"}
+        allowances[name] = float(record.get("estimated_process_overhead_seconds", 1.0 if body_costs[name] else 0.0))
+        if not math.isfinite(allowances[name]) or allowances[name] < 0:
+            raise ValueError("Process overhead must be finite and nonnegative")
+        default = max(.001, record["estimated_duration"] - float(record.get("estimated_process_overhead_seconds", 0.0)))
+        ranges[name] = duration_range(samples.get(name, []), default)
     pending = list(plan)
     executions, outcomes = [], {}
     timeline = []
     scale = 1.0
+    observed_overhead = 0.0
     start = time.monotonic()
     deadline = start + budget
     reason = "plan_completed"
@@ -158,8 +187,12 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
         if remaining <= .05:
             reason = "deadline_reached"
             break
-        def conservative(record, current_scale=scale):
-            return ranges[record["test_file"]]["p95"]*1.2*current_scale
+        def conservative(record, current_scale=scale, current_overhead=observed_overhead):
+            name = record["test_file"]
+            cost = ranges[name]["p95"]
+            if body_costs[name]:
+                return 1.2 * (cost*current_scale + max(allowances[name], current_overhead))
+            return 1.2 * max(cost, current_overhead)
         eligible = [r for r in pending if conservative(r) <= remaining-.05]
         if not eligible:
             reason = "remaining_tests_do_not_fit_conservative_estimates"
@@ -176,8 +209,10 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
             break
         launch_elapsed = time.monotonic()-start
         process = execute_process([str(python), *command, f"--rootdir={checkout}",
-            f"--junitxml={junit}", "-o", "junit_family=xunit2", "--", record["test_file"]],
-            checkout, allocation, root / f"selected-{len(executions)}.log")
+            f"--junitxml={junit}", "-o", "junit_family=xunit2", "-p", "changeguard_collection_inventory", "--", record["test_file"]],
+            checkout, allocation, root / f"selected-{len(executions)}.log",
+            env={**os.environ, "PYTHONPATH": str(root) + os.pathsep + os.environ.get("PYTHONPATH", ""),
+                 "CHANGEGUARD_APPROVED_FILE": str((checkout / record["test_file"]).resolve())})
         observed = junit_outcomes(junit)
         valid = process["exit_code"] in (0, 1) and not process["timed_out"] and bool(observed) and not any(r["outcome"] == "error" for r in observed.values())
         executions.append({"test_file": record["test_file"], **process,
@@ -188,7 +223,13 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
         if valid:
             outcomes.update(observed)
             if adaptive:
-                scale = max(scale, process["wall_time_seconds"]/max(.001, ranges[record["test_file"]]["p95"]))
+                # JUnit durations measure case bodies/fixtures, while wall time
+                # also includes collection and interpreter/plugin startup.
+                # Never multiply every other test body by startup/body ratio.
+                case_seconds = sum(item["duration_seconds"] for item in observed.values())
+                observed_overhead = max(observed_overhead, process["wall_time_seconds"] - case_seconds, 0.0)
+                if body_costs[record["test_file"]]:
+                    scale = max(scale, case_seconds/max(.001, ranges[record["test_file"]]["p95"]))
             timeline.append({"elapsed_seconds": time.monotonic()-start,
                 "completed_test_cases": len(outcomes),
                 "detected_assertion_failures": sum(record["outcome"] == "failed" for record in outcomes.values())})
@@ -203,6 +244,7 @@ def run_plan(checkout, python, root, plan, budget_seconds, test_command="-m pyte
         "deadline_exceeded_seconds": max(0., elapsed-budget), "executions": executions,
         "outcomes": outcomes, "unstarted_tests": [r["test_file"] for r in pending],
         "adaptive": adaptive, "duration_scale_final": scale,
+        "observed_process_overhead_seconds": observed_overhead,
         "failure_detection_timeline": timeline,
         "deadline_note": "Deadline stops process trees; OS scheduling and termination latency are measured, not assumed zero."}
 

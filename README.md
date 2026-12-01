@@ -10,7 +10,7 @@ ChangeGuard helps developers decide **which test files to run after a code chang
 
 The project includes a browser workspace, Python CLI, FastAPI backend, data/training tools, reproducible experiments, reusable GitHub Action, and Docker deployment. The workflow supports explicit dependency fallback when trained models or historical evidence are absent.
 
-> **Evidence status:** the implementation is tested, but universal prediction accuracy is not established. The labelled benchmark covers 12 repositories. The independent runtime study covers three repositories and contains no natural failing target commits, so failure-detection recall is unavailable. Published results include weak classifier scores and negative runtime savings. See [measured results](evaluation/study/RESULTS.md) and the [model card](MODEL_CARD.md).
+> **Evidence status:** the expanded local corpus covers **100 Python repositories**, **1,317 tasks** and **19,409 test-file labels**. It combines natural-bug annotations with publisher-validated synthetic bug mutations. Five repository-held-out folds give calibrated F1 of roughly 0.48–0.50; the dependency baseline remains competitive. Universal prediction accuracy is not established. The separate runtime study has no natural failing target commits, so its failure-detection recall remains unavailable. See [model scope](MODEL_CARD.md) and [runtime measurements](evaluation/study/RESULTS.md).
 
 ## Contents
 
@@ -256,7 +256,29 @@ Explanations expose signals, ranking, cost source, model/calibration status, low
 
 ## Datasets and labels
 
-### Labelled benchmark
+### Expanded training corpus
+
+The active local deployment uses `data/datasets/scope-100-reviewed.csv`: 100 canonical upstream repositories, 1,317 tasks, 19,409 file-level examples and 4,022 failing-file examples. The audit found zero duplicate repository/task/test-file keys. The corpus contains 335 aggregated natural-bug examples from the original 12 repositories and 19,074 validated mutation examples from 88 additional repositories.
+
+[SWE-smith Python](https://huggingface.co/datasets/SWE-bench/SWE-smith-py) supplies publisher-validated bug-inducing patches and observed failing/passing test identities. The importer downloads hash-verified data, reads pinned upstream source snapshots without installing or executing them, verifies that mutations apply, and derives post-mutation dependency features. Invalid patches and unresolved test inventories are excluded. These are synthetic faults in real projects, not locally collected arbitrary-commit CI outcomes.
+
+Models use five shared static signals so missing history in one source cannot identify its origin. Earlier local CI history, dynamic coverage and durations remain separate evidence. Evaluation keeps fitting, calibration and test repositories disjoint: each of five folds holds out 20 repositories, fits on 65 and calibrates on 15. Final exported classifiers fit on 80 repositories and calibrate on a separate 20. Mutation generation dates are unavailable; this is not a chronological study.
+
+The local active receipt is `models/active-deployment.json`; it selects `models/scope-100-reviewed/calibrated/` and the matching evaluation report. Three uncalibrated baselines are saved separately. All seven exported variants passed probability and feature-invariance checks. Public checkouts do not include these ignored local assets.
+
+```powershell
+python -m changeguard.scope_dataset download --tasks-per-repo 12
+python -m changeguard.scope_dataset build --target 100
+python scripts/audit_dataset.py data/datasets/scope-100.csv --output reports/scope-100-rebuild/dataset-audit.json
+python -m changeguard.scope_training --dataset data/datasets/scope-100.csv --folds 5 --report-dir reports/scope-100-rebuild --model-dir models/scope-100-rebuild/calibrated
+python scripts/activate_training_scope.py models/scope-100-rebuild/deployment.json
+```
+
+Activation validates the dataset hash, seven artifacts, probability outputs, source-feature invariance and repository split boundaries before switching defaults. Restart the workspace after activation. Explicit model-directory settings continue to be respected.
+
+The deployed `scope-100-reviewed.csv` preserves the reviewed subset of the original import: 10 ambiguous mutation tasks were removed (144 rows). Fresh imports use the stricter identity checks and may produce different counts. Use a new candidate/report directory for each experiment. Workspace training creates a separate candidate automatically; evaluation does not export models unless `--model-dir` is explicitly supplied. Training cannot overwrite the active model directory or its evaluation evidence. Cached folds must match both the dataset and the training protocol.
+
+### Original natural-bug reference benchmark
 
 | Item | Count |
 |---|---:|
@@ -294,6 +316,10 @@ python -m changeguard.cli build-dataset --repo "D:\Projects\your-python-repo" --
 ```
 
 Customize installation/testing for the target; coverage also uses its configuration. `HEAD^` coverage is eligible when planning `HEAD`; each historical prediction needs its own valid prior evidence. Root commits have no parent coverage. Review collector summaries, persistent failures and environment-sensitive tests before training.
+
+Coverage defaults to file-level execution contexts, matching the file-level selector and avoiding one context per parameterized case. Use `--context-granularity test` when individual-case coverage attribution is required. The workspace collects four revisions by default: the target is excluded from prediction, leaving up to three prior observations. Failed collection or unavailable history still triggers the documented fallback.
+
+Historical case durations receive a configurable `budget.process_overhead_seconds` allowance (default 1 second per file). The adaptive runner learns startup overhead separately from test-body slowdown. Before running the plan, pytest collection identifies active files under the configured marker/options; excluded files and collection preparation time are reported explicitly. Static discovery follows configured test filename patterns and retains helper modules in the dependency graph without proposing them as test executables.
 
 ### Benchmark construction
 
@@ -506,7 +532,7 @@ Install/test commands are arguments after the Python interpreter, such as `-m pi
 | `data/repositories/`, `data/metadata/` | Cached clones and inspection metadata |
 | `data/datasets/` | Feature CSVs and build summaries |
 | `data/outcomes/`, `data/coverage/` | Collected/imported evidence |
-| `models/` | Trusted local bundles; the workspace prefers `models/calibrated/` when present |
+| `models/` | Trusted local bundles; a validated active deployment takes precedence, otherwise the workspace prefers `models/calibrated/` |
 | `reports/` | Analysis, plans, training and execution results |
 | `reports/workspace/` | Persisted job state, logs and artifacts |
 | `output/` | Local studies, diagnostic attempts and verification artifacts |

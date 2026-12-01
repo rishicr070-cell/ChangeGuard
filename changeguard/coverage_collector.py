@@ -58,7 +58,7 @@ def _run_with_coverage(
     venv_path: Path,
     test_command: str,
     timeout_seconds: int,
-    context_granularity: str = "test",
+    context_granularity: str = "file",
 ) -> tuple[dict[str, dict[str, set[int]]], dict[str, float], dict[str, str]]:
     """Run pytest with coverage and parse per-test coverage data.
 
@@ -110,20 +110,17 @@ def _run_with_coverage(
     # Parse JUnit for durations and outcomes
     test_durations: dict[str, float] = {}
     test_nodeids: dict[str, str] = {}
-    raw_durations = {}
-    if junit.exists():
-        root = ET.parse(junit).getroot()
-        for case in root.iter("testcase"):
-            classname = case.attrib.get("classname", "")
-            name = case.attrib.get("name", "")
-            test_id = f"{classname}::{name}" if classname else name
-            test_file = classname.replace(".", "/") + ".py" if classname else name + ".py"
-            if not test_file.endswith(".py"):
-                test_file += ".py"
-            duration = float(case.attrib.get("time", "0"))
-            raw_durations[test_id] = {"outcome": "passed", "duration_seconds": duration}
-            test_durations[test_file] = test_durations.get(test_file, 0) + duration
-            test_nodeids[test_file] = test_id
+    from .outcome_collector import parse_junit_xml
+    try:
+        raw_durations = parse_junit_xml(junit)
+    except (ET.ParseError, ValueError) as exc:
+        raise ChangeGuardError("Coverage pytest produced incomplete or invalid JUnit evidence") from exc
+    if not raw_durations:
+        raise ChangeGuardError("Coverage pytest did not produce completed JUnit test cases")
+    if any(record["outcome"] == "error" for record in raw_durations.values()):
+        raise ChangeGuardError("Coverage pytest reported setup/teardown errors; mapping rejected")
+    if result.returncode == 1 and not any(record["outcome"] == "failed" for record in raw_durations.values()):
+        raise ChangeGuardError("Coverage pytest exited unsuccessfully without completed assertion-failure evidence")
     from .feature_builder import _outcomes_by_test_file
     _, discovered_tests = discover(repo_path)
     normalised = _outcomes_by_test_file({"coverage": raw_durations}, discovered_tests).get("coverage", {})
@@ -236,7 +233,7 @@ def collect_coverage(
     timeout_seconds: int = 900,
     per_test: bool = True,
     install_command: str | None = None,
-    context_granularity: str = "test",
+    context_granularity: str = "file",
 ) -> dict[str, Any]:
     """Collect coverage mappings for a specific commit.
 
@@ -270,7 +267,7 @@ def collect_coverage(
             run_command(["git", "worktree", "remove", "--force", str(worktree)], cwd=original_repo)
 
 
-def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds, per_test, temporary_root, install_command=None, context_granularity="test"):
+def _collect_checked_out_coverage(repo_path, sha, test_command, timeout_seconds, per_test, temporary_root, install_command=None, context_granularity="file"):
     if shlex.split(test_command)[:2] != ["-m", "pytest"]:
         raise ValueError("Coverage collection expects a '-m pytest' command.")
     sources, tests = discover(repo_path)

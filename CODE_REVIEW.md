@@ -1,8 +1,86 @@
 # Code and connection review
 
-Reviewed on 28 November 2026. This document describes the boundaries checked and
+Reviewed again on 1 December 2026. This document describes the boundaries checked and
 confirmed corrections; automated checks do not prove correctness for every
 possible repository, environment or input.
+
+## Latest training and execution corrections
+
+- Evaluation no longer inherits a model export directory. Workspace evaluation
+  writes reports only. Workspace and default CLI training create fresh candidates;
+  explicit attempts to train over active inference artifacts are rejected.
+- Expanded training also protects active evaluation evidence, requires a fresh
+  export destination, checks dataset hashes/counts/labels/identities and rejects
+  invalid fold counts or unknown/duplicate held-out repositories.
+- Cached evaluation folds fingerprint the training, estimator and calibration
+  code. Cache validation happens before writing a protocol snapshot, so failed
+  resumes cannot rewrite the evidence describing an earlier experiment.
+- Activation validates exact model families and artifact paths before loading,
+  checks all seven probability arrays and repository partitions, and records
+  artifact hashes. It switches the active receipt atomically after all checks.
+  Validation no longer edits/reserializes model files in place.
+- Malformed/incomplete deployment receipts safely fall back. The workspace and
+  request defaults read the current deployment rather than retaining a stale
+  directory from application import.
+- Per-file pytest execution filters collected items to the approved file, even
+  when positional paths or pytest configuration request a larger suite. A real
+  regression test verifies that an unapproved failing file is not executed.
+- Saved executions restore their own plan before displaying controls. Reliability
+  charts handle multi-repository folds. Startup snapshots restored work before
+  asynchronous loading, preventing a just-submitted job from being polled twice.
+  Model lab lists the active deployed calibrated library alongside its training
+  scope; a planner override no longer substitutes a different library there.
+- The source-data review checked 1,033 imported mutation records. Ten ambiguous
+  tasks were removed; the reviewed dataset has 19,409 rows, 1,317 tasks, 100
+  repositories and 4,022 positive file labels, with no duplicate training keys.
+  Existing doctest/package-initializer failures outside the supported pytest file
+  inventory are outside this model's target; no whole-harness recall is claimed.
+- All seven conventional model variants were retrained. Five repository-disjoint
+  folds cover each of 100 repositories once; final fitting/calibration uses 80/20
+  separate repositories. Activation checked all variants on 535 prediction rows.
+  Mean F1 remains about 0.48–0.50, with a competitive dependency baseline.
+- The importer rejects unresolved failing identities and unexpected patch paths,
+  isolates inherited Git environment overrides, fingerprints feature-cache code
+  and contents, and verifies cached publisher profile metadata.
+
+## Optional research code
+
+LightGBM ranking now runs without PyTorch. Ranking dataset construction keeps
+different mutation tasks at one base commit separate, and ignores unavailable
+labels. Ranking evaluation supports LightGBM and singleton groups, evaluates
+neural models without dropout, and restores their prior training state. Neural
+loss validation and a differentiable zero-pair loss were corrected.
+
+The GNN builder now uses the requested immutable source snapshot and history.
+Training passes edge metadata in the expected shape, preserves node types without
+incoming messages, links file/test identities and handles singleton outputs.
+Missing labels raise errors and undefined ROC-AUC is null rather than a fabricated
+zero. These modules remain research helpers, separate from the seven deployed
+tabular variants. The optional PyTorch/PyG smoke check is skipped in this local
+environment because those packages are absent; full neural training quality is
+not established by this review.
+
+## Latest verification
+
+- Complete Python suite: **188 passed, 1 skipped**. The skip is the optional
+  PyTorch/PyG neural smoke check. JUnit evidence is saved locally at
+  `reports/code-review/python-tests.xml`.
+- Complete browser suite: **7 passed**, covering real analysis, planning,
+  execution, report inspection, empty repositories, stale settings, missing jobs,
+  mobile layout and recoverable errors.
+- Repository-wide Ruff, Python compilation, frontend formatting and the existing
+  four-module deployment/configuration type-check boundary pass. This is not a
+  claim that every module has complete static typing.
+- Live workspace restarted and inspected at `http://localhost:8501/#models`;
+  it loads the reviewed 100-repository counts and matching held-out metrics.
+- Local source-label and dataset audits are saved under `reports/code-review/`.
+  The active experiment is `reports/scope-100-reviewed/`, with artifacts in
+  `models/scope-100-reviewed/` selected by `models/active-deployment.json`.
+
+Docker and remote GitHub Actions were not rerun during this local review. The
+benchmark importer checks provider observations; this review did not execute CI
+suites for all 100 training repositories. Public source checkouts do not include
+the ignored local datasets, binary models or experiment reports.
 
 ## Request and execution paths
 

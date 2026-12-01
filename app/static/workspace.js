@@ -83,7 +83,7 @@ const state = {
     test_command: "-m pytest",
     setup_timeout: 300,
     full_timeout: 600,
-    history_limit: 3,
+    history_limit: 4,
     calibration_method: "platt",
     ...(persisted.config || {}),
   },
@@ -372,6 +372,14 @@ function timeline(points) {
 }
 function models() {
   const s = state.catalog.dataset_summary;
+  const synthetic = Object.keys(s.provenance_counts || {}).some((key) =>
+    key.includes("synthetic"),
+  );
+  const scope = state.catalog.active_training_scope || {};
+  const partitionNote =
+    scope.base_fit_repositories == null
+      ? ""
+      : ` ${num(scope.base_fit_repositories)} repositories fit the classifiers; ${num(scope.calibration_repositories)} separate repositories calibrate probabilities.`;
   const latest = state.evaluation;
   const summary =
     latest?.mean_calibrated_metrics_by_model ||
@@ -379,11 +387,9 @@ function models() {
     latest?.comprehensive_metrics ||
     {};
   const selectedModels = state.catalog.models.filter(
-    (m) =>
-      m.directory ===
-      (state.config.model_dir || state.catalog.default_model_dir),
+    (m) => m.directory === state.catalog.default_model_dir && m.calibrated,
   );
-  return `${heading("Behind every prediction.", "Inspect training scope, calibrated artifacts, and independent evaluation.")}${progress()}<div class="metrics">${metric("Training rows", num(s.row_count), "Real labels · not synthetic examples", "models")}${metric("Benchmark tasks", num(s.task_count), "Usable SWE-bench tasks", "planner")}${metric("Repositories", num(s.repository_count), "Current training scope", "repo")}${metric("Positive examples", num(s.positive_row_count), "Fail-to-pass annotations", "bolt")}</div><div class="model-main"><div><div class="section-title" style="margin-top:0"><h2>Calibrated model library</h2>${tag(`${selectedModels.length} artifacts`)}</div><div class="model-grid">${selectedModels.map((m) => `<div class="model-card"><span class="model-glyph">${icon("models")}</span><div><h3>${esc(pretty(m.name.replace("_calibrated", "")))}</h3>${tag("Calibrated artifact", "good")}<p>${num(m.bytes / 1024, 1)} KB · ${esc(m.directory.split(/[\\/]/).pop())}</p></div></div>`).join("") || empty("No calibrated models found", "Train on a labelled dataset to create model artifacts.", "models")}</div><div class="section-title"><h2>Independent evaluation</h2><button class="text-link" data-action="load-evaluation">Load latest report ${icon("refresh")}</button></div><section class="panel">${
+  return `${heading("Behind every prediction.", "Inspect training scope, calibrated artifacts, and independent evaluation.")}${progress()}<div class="metrics">${metric("Training rows", num(s.row_count), synthetic ? "Validated labels · synthetic bugs included" : "Observed benchmark annotations", "models")}${metric("Benchmark tasks", num(s.task_count), synthetic ? "Natural bugs and validated mutations" : "Usable SWE-bench tasks", "planner")}${metric("Repositories", num(s.repository_count), "Current training scope", "repo")}${metric("Positive examples", num(s.positive_row_count), "Failing test-file examples", "bolt")}</div><div class="model-main"><div><div class="section-title" style="margin-top:0"><h2>Calibrated model library</h2>${tag(`${selectedModels.length} artifacts`)}</div><div class="model-grid">${selectedModels.map((m) => `<div class="model-card"><span class="model-glyph">${icon("models")}</span><div><h3>${esc(pretty(m.name.replace("_calibrated", "")))}</h3>${tag("Calibrated artifact", "good")}<p>${num(m.bytes / 1024, 1)} KB · ${esc(m.directory.split(/[\\/]/).pop())}</p></div></div>`).join("") || empty("No calibrated models found", "Train on a labelled dataset to create model artifacts.", "models")}</div><div class="section-title"><h2>Independent evaluation</h2><button class="text-link" data-action="load-evaluation">Load latest report ${icon("refresh")}</button></div><section class="panel">${
     Object.keys(summary).length
       ? `<div class="data-toolbar"><h2>${latest.folds ? "Held-out repository performance" : "Held-out test performance"}</h2>${tag(latest.folds ? `${latest.evaluated_fold_count || latest.repository_count || "—"} folds` : `${num(latest.row_counts?.test)} test rows`)}</div><div class="table-scroll"><table><thead><tr><th>MODEL</th><th>F1 ↑</th><th>PR AUC ↑</th><th>BRIER ↓</th><th>ECE ↓</th></tr></thead><tbody>${Object.entries(
           summary,
@@ -400,7 +406,7 @@ function models() {
           "Load a saved evaluation or run a new cross-project evaluation.",
           "chart",
         )
-  }</section>${latest ? `<div class="button-row" style="margin-top:15px"><button class="btn" data-action="inspect-evaluation">${icon("eye")}Folds, reliability & full metrics</button></div>` : ""}<div class="notice info" style="margin-top:22px">${icon("shield")}<div>Models are trained on ${num(s.repository_count)} repositories. Generalisation to every GitHub repository is not established. New repositories can use dependency-based selection when local history is insufficient.</div></div></div><section class="panel"><div class="panel-head"><div><h2>Training & evidence</h2><p>Real data in. Reviewable results out.</p></div></div><div class="panel-body">${selectField("Labelled dataset", "dataset_path", [["", "Select a CSV dataset"], ...state.catalog.datasets.map((d) => [d.path, d.name])])}${selectField(
+  }</section>${latest ? `<div class="button-row" style="margin-top:15px"><button class="btn" data-action="inspect-evaluation">${icon("eye")}Folds, reliability & full metrics</button></div>` : ""}<div class="notice info" style="margin-top:22px">${icon("shield")}<div>Training uses data from ${num(s.repository_count)} repositories.${partitionNote} Generalisation to every GitHub repository is not established. New repositories can use dependency-based selection when local history is insufficient.</div></div></div><section class="panel"><div class="panel-head"><div><h2>Training & evidence</h2><p>Real data in. Reviewable results out.</p></div></div><div class="panel-body">${selectField("Labelled dataset", "dataset_path", [["", "Select a CSV dataset"], ...state.catalog.datasets.map((d) => [d.path, d.name])])}${selectField(
     "Calibration method",
     "calibration_method",
     [
@@ -678,10 +684,13 @@ function evaluationDetails(report) {
   const first = folds.find((f) => f.calibrated_metrics);
   let curve = "";
   if (first) {
-    const [model, m] = Object.entries(first.calibrated_metrics)[0];
-    const d = m.reliability_diagram;
+    const [model, m] = Object.entries(first.calibrated_metrics)[0] || [];
+    const d = m?.reliability_diagram;
+    const cohort =
+      first.held_out_repository ||
+      `${first.test_repositories?.length || 0} held-out repositories`;
     if (d) {
-      curve = `<p>Reliability example · ${esc(first.held_out_repository)} · ${esc(pretty(model))}. Only populated bins are shown.</p><svg class="chart" viewBox="0 0 550 180" role="img" aria-label="Held-out reliability plot"><path class="grid" d="M40 145H520M40 145V15M40 145L520 15"/>${d.bin_counts.map((count, i) => (count > 0 ? `<circle class="point" cx="${40 + d.bin_confidences[i] * 480}" cy="${145 - d.bin_accuracies[i] * 130}" r="5"><title>${count} examples, predicted ${pct(d.bin_confidences[i])}, observed ${pct(d.bin_accuracies[i])}</title></circle>` : "")).join("")}<text x="40" y="168">0 · predicted probability</text><text x="510" y="168">1</text></svg>`;
+      curve = `<p>Reliability example · ${esc(cohort)} · ${esc(pretty(model))}. Only populated bins are shown.</p><svg class="chart" viewBox="0 0 550 180" role="img" aria-label="Held-out reliability plot"><path class="grid" d="M40 145H520M40 145V15M40 145L520 15"/>${d.bin_counts.map((count, i) => (count > 0 ? `<circle class="point" cx="${40 + d.bin_confidences[i] * 480}" cy="${145 - d.bin_accuracies[i] * 130}" r="5"><title>${count} examples, predicted ${pct(d.bin_confidences[i])}, observed ${pct(d.bin_accuracies[i])}</title></circle>` : "")).join("")}<text x="40" y="168">0 · predicted probability</text><text x="510" y="168">1</text></svg>`;
     }
   }
   modal(
@@ -691,6 +700,9 @@ function evaluationDetails(report) {
 }
 async function loadEvaluation() {
   const preferred =
+    state.reports.find(
+      (r) => r.name === state.catalog.default_evaluation_report,
+    ) ||
     state.reports.find(
       (r) => r.name === "calibrated/cross-project-calibrated.json",
     ) ||
@@ -773,6 +785,10 @@ document.addEventListener("click", async (event) => {
     if (el.dataset.job) await inspectJob(el.dataset.job);
     if (el.dataset.restoreJob) {
       const job = await api(`/api/jobs/${el.dataset.restoreJob}`);
+      if (job.action === "execute" && job.config.plan_job_id) {
+        const plan = await api(`/api/jobs/${job.config.plan_job_id}`);
+        await acceptJob(plan, false);
+      }
       Object.assign(state.config, job.config);
       await acceptJob(job, false);
       $("#detail-dialog").close();
@@ -851,6 +867,8 @@ async function boot() {
   render();
   try {
     await refresh();
+    // Snapshot restored work before a user can submit a new job during startup.
+    const restoredActive = state.jobs.find((j) => !terminal(j.status));
     for (const [key, id] of [
       ["analysis", persisted.analysisId],
       ["plan", persisted.planId],
@@ -865,10 +883,12 @@ async function boot() {
     await loadEvaluation().catch((error) =>
       toast(`Evaluation report unavailable: ${error.message}`, true),
     );
-    const active = state.jobs.find((j) => !terminal(j.status));
-    if (active) {
-      state.active = await api(`/api/jobs/${active.id}`);
-      poll(active.id);
+    if (restoredActive && !state.active && !submissionPending) {
+      const restored = await api(`/api/jobs/${restoredActive.id}`);
+      if (!state.active && !submissionPending) {
+        await acceptJob(restored, false);
+        if (!terminal(restored.status)) poll(restored.id);
+      }
     }
     render();
   } catch (error) {

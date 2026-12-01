@@ -11,14 +11,28 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from changeguard.config import DATASETS_DIR, MODELS_DIR, PROJECT_ROOT, REPORTS_DIR, REPOSITORIES_DIR
+from changeguard.deployment import active_model_deployment
 
 from .jobs import JobQueue
 from .runtime_identity import source_identity
 
 STATIC = Path(__file__).parent / "static"
 queue = JobQueue()
-DEFAULT_MODELS = MODELS_DIR / "calibrated" if (MODELS_DIR / "calibrated").is_dir() else MODELS_DIR
+
+
+def active_scope():
+    """Only a completed local training receipt can change the default scope."""
+    return active_model_deployment(MODELS_DIR)
+
+
+DEPLOYMENT = active_scope()
+DEFAULT_MODELS = Path(DEPLOYMENT["model_dir"]) if DEPLOYMENT else MODELS_DIR / "calibrated" if (MODELS_DIR / "calibrated").is_dir() else MODELS_DIR
 RUNTIME_ID = source_identity(PROJECT_ROOT)
+
+
+def current_model_directory():
+    deployment = active_scope()
+    return Path(deployment["model_dir"]) if deployment else MODELS_DIR / "calibrated" if (MODELS_DIR / "calibrated").is_dir() else MODELS_DIR
 
 
 @asynccontextmanager
@@ -50,7 +64,7 @@ class JobRequest(BaseModel):
     min_risk: float = Field(default=0.05, ge=0, le=1, allow_inf_nan=False)
     unknown_duration_seconds: float = Field(default=10, gt=0, allow_inf_nan=False)
     allow_cold_start: bool = False
-    model_dir: str = str(DEFAULT_MODELS)
+    model_dir: str = Field(default_factory=lambda: str(current_model_directory()))
     model_name: str = ""
     dataset_path: str = ""
     coverage_path: str = ""
@@ -62,7 +76,7 @@ class JobRequest(BaseModel):
     full_timeout: int = Field(default=600, ge=1, le=7200)
     install_command: str = "-m pip install -e . pytest"
     test_command: str = "-m pytest"
-    history_limit: int = Field(default=3, ge=1, le=100)
+    history_limit: int = Field(default=4, ge=1, le=100)
     calibration_method: Literal["platt", "isotonic"] = "platt"
 
     @field_validator("repo", "commit")
@@ -98,6 +112,8 @@ def health():
 
 @app.get("/api/workspace")
 def workspace():
+    deployment = active_scope()
+    default_models = current_model_directory()
     repositories = [
         {"name": p.name.rsplit("-", 1)[0], "path": str(p)}
         for p in sorted(REPOSITORIES_DIR.glob("*"))
@@ -126,15 +142,22 @@ def workspace():
     except (ValueError, OSError) as exc:
         summary = {}
         warnings.append(f"Dataset summary could not be read: {exc}")
+    if deployment:
+        summary = deployment["summary"]
+    redirects = {
+        str(MODELS_DIR / "phase6-v2"): str(default_models)
+    } if default_models != MODELS_DIR and not (MODELS_DIR / "phase6-v2").exists() else {}
+    if deployment and default_models != MODELS_DIR / "calibrated":
+        redirects[str(MODELS_DIR / "calibrated")] = str(default_models)
     return {
         "repositories": repositories,
         "models": models,
         "datasets": datasets,
         "dataset_summary": summary,
-        "default_model_dir": str(DEFAULT_MODELS),
-        "model_directory_redirects": {
-            str(MODELS_DIR / "phase6-v2"): str(DEFAULT_MODELS)
-        } if DEFAULT_MODELS != MODELS_DIR and not (MODELS_DIR / "phase6-v2").exists() else {},
+        "default_model_dir": str(default_models),
+        "model_directory_redirects": redirects,
+        "active_training_scope": {key: deployment.get(key) for key in ("base_fit_repositories", "calibration_repositories", "chronology_verified")} if deployment else {},
+        "default_evaluation_report": Path(deployment["evaluation_report"]).resolve().relative_to(REPORTS_DIR.resolve()).as_posix() if deployment else "calibrated/cross-project-calibrated.json",
         "project_root": str(PROJECT_ROOT),
         "warnings": warnings,
     }

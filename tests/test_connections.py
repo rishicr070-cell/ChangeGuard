@@ -189,6 +189,7 @@ def test_coverage_cli_forwards_target_setup(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "collect_coverage", collect)
     assert cli.main(["collect-coverage", "--repo", str(repo), "--output", str(tmp_path / "coverage.json"), "--install-command", "-m pip install custom"]) == 0
     assert captured[5] == "-m pip install custom"
+    assert captured[6] == "file"
 
 
 def test_missing_execution_plan_is_a_cli_error_without_a_traceback(tmp_path, capsys):

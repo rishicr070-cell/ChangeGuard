@@ -14,7 +14,7 @@ def python_snapshot(repository: Path, revision: str, include_test_symbols: bool 
     config = current_config(repository)
     revision = run_command(["git", "rev-parse", f"{revision}^{{commit}}"], cwd=repository).strip()
     cache = SnapshotCache(config.cache, repository)
-    key = f"{repository.resolve()}:{revision}:{config.repository}"
+    key = f"discovery-v2:{repository.resolve()}:{revision}:{config.repository}"
     cached = cache.get(key) if not include_test_symbols else None
     if isinstance(cached, list) and len(cached) == 3:
         return tuple(cached)

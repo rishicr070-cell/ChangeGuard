@@ -34,7 +34,6 @@ def is_test_file(path: Path, repo_path: Path, config=None) -> bool:
         return False
     return under_roots(relative.as_posix(), config.test_roots) and (
         any(fnmatch(path.name, pattern) for pattern in config.test_patterns)
-        or "tests" in relative.parts
     )
 
 

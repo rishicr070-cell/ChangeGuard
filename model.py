@@ -28,8 +28,14 @@ from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (average_precision_score, f1_score, ndcg_score,
-                             precision_score, recall_score, roc_auc_score)
+from sklearn.metrics import (
+    average_precision_score,
+    f1_score,
+    ndcg_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -276,7 +282,7 @@ def tune_gb(train: pd.DataFrame, feats: list[str], n_folds: int = 3) -> dict:
 
     best, best_score = dict(GB_DEFAULT), -1.0
     for vals in itertools.product(*GB_GRID.values()):
-        params = dict(zip(GB_GRID, vals))
+        params = dict(zip(GB_GRID, vals, strict=True))
         scores = []
         for tr, va in folds:
             m = make_gb(**params).fit(tr[feats], tr[LABEL_COL])
@@ -368,8 +374,7 @@ def run(data_path: str, budget: float | None, budget_frac: float,
     # ---- Reference selectors (not ML): random + full suite ----
     rng = np.random.default_rng(SEED)
     rand = selection_metrics(test, rng.random(len(test)), budget, budget_frac)
-    rows.append({"model": "RandomSubset(same budget)", **{k: np.nan for k in
-                 ("precision", "recall", "f1", "roc_auc", "pr_auc")}, **rand})
+    rows.append({"model": "RandomSubset(same budget)", **dict.fromkeys(("precision", "recall", "f1", "roc_auc", "pr_auc"), np.nan), **rand})
 
     res = pd.DataFrame(rows).round(4)
     res.to_csv(f"{out_reports}/model_comparison.csv", index=False)

@@ -20,7 +20,8 @@ def explain_candidate(candidate, selected, percentile):
             "prior_changed_line_coverage": candidate.coverage_fraction,
             "prior_failure_rate": candidate.historical_failure_rate,
             "cochange_count": candidate.cochange_frequency,
-            "duration_seconds": candidate.estimated_duration, "duration_source": candidate.duration_source},
+            "duration_seconds": candidate.estimated_duration, "duration_source": candidate.duration_source,
+            "estimated_process_overhead_seconds": candidate.estimated_process_overhead_seconds},
         "warnings": list(candidate.warnings),
     }
 

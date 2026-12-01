@@ -31,11 +31,20 @@ JSON stop reason rather than invented as a failed assertion.
 - Execute historical source in disposable Git worktrees. Default execution
   creates an isolated venv and runs the configured installation command.
 - Setup time is measured separately and excluded from the test-execution budget.
+- Before execution, collect pytest's active file inventory with the same test
+  command and marker options. Report files with no collected cases in
+  `excluded_plan_files`; never count them as passed. Collection time is recorded
+  under environment preparation, outside the execution budget.
 - Derive median and empirical p95 duration from strictly earlier outcomes when
   supplied. Missing samples retain the plan's explicit estimate, not a fabricated
   measurement. Small sample p95 is not a statistically guaranteed upper bound.
-- Add a 20% planning margin; track interpreter/pytest startup within each file's
-  observed wall time. Files run individually, so this overhead is visible.
+- Historical JUnit durations exclude process startup. Planning adds the explicit
+  `budget.process_overhead_seconds` allowance (default 1 second per file) to
+  historical/coverage case durations. This allowance is an estimate.
+- Add a 20% planning margin. During execution, estimate process/collection overhead
+  additively from wall time minus JUnit case time. Scale test-body durations using
+  case time only; a tiny test's startup cost must not multiply every other test's
+  body duration.
 - Prioritise directly affected files and risk per conservative cost among the
   remaining approved selected files. Never silently add unapproved tests.
 - After each completed file, update the duration slowdown factor. Do not start

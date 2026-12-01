@@ -113,7 +113,8 @@ def test_parent_coverage_supplies_real_cost_and_changed_line_overlap(tmp_path):
                "coverage_mappings": {"tests/test_maths.py": {"src/maths.py": [2]}},
                "durations": {"tests/test_maths.py": 42.}}
     candidates = build_candidates(repo, "HEAD", {}, [], mapping)
-    assert candidates[0].estimated_duration == 42.
+    assert candidates[0].estimated_duration == 43.
+    assert candidates[0].estimated_process_overhead_seconds == 1.
     assert candidates[0].duration_source == "parent_coverage"
     assert candidates[0].coverage_fraction == 1.
     assert not greedy_knapsack_selection(candidates, 10).selected_tests

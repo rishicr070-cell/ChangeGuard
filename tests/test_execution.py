@@ -8,7 +8,13 @@ from test_pipeline import command, make_repository
 
 from changeguard.evaluator import aggregate_comparisons, compare_runs, run_execution
 from changeguard.git_analyser import resolve_commit
-from changeguard.runner import duration_range, junit_outcomes, run_plan, validate_plan
+from changeguard.runner import (
+    collect_inventory,
+    duration_range,
+    junit_outcomes,
+    run_plan,
+    validate_plan,
+)
 
 
 def test_existing_venv_interpreter_is_not_resolved_outside_environment(tmp_path):
@@ -70,17 +76,77 @@ def test_adaptive_runner_skips_tests_after_observed_slowdown(monkeypatch, tmp_pa
     from changeguard import runner
     clock = [0.]
     monkeypatch.setattr(runner.time, "monotonic", lambda: clock[0])
-    def execute(args, cwd, timeout, log):
+    def execute(args, cwd, timeout, log, env=None):
         clock[0] += 2.
         junit = next(str(arg).split("=", 1)[1] for arg in args if str(arg).startswith("--junitxml="))
         Path(junit).write_text('<testsuite><testcase classname="test" name="one" time="2"/></testsuite>', encoding="utf-8")
         return {"exit_code": 0, "timed_out": False, "wall_time_seconds": 2., "log_tail": ""}
     monkeypatch.setattr(runner, "execute_process", execute)
-    records = [{"test_file": f"test_{i}.py", "risk_score": .9, "estimated_duration": .2} for i in range(2)]
+    records = [{"test_file": f"test_{i}.py", "risk_score": .9, "estimated_duration": .2,
+                "duration_source": "historical_outcomes"} for i in range(2)]
     result = run_plan(tmp_path, Path(sys.executable), tmp_path, records, 3.)
     assert len(result["executions"]) == 1
     assert result["duration_scale_final"] == 10.
     assert result["unstarted_tests"] == ["test_1.py"]
+
+
+def test_startup_overhead_does_not_amplify_other_test_bodies(monkeypatch, tmp_path):
+    from changeguard import runner
+    clock = [0.]
+    monkeypatch.setattr(runner.time, "monotonic", lambda: clock[0])
+    def execute(args, cwd, timeout, log, env=None):
+        body = .01 if args[-1] == "test_small.py" else 2.
+        wall = body + 1.5
+        clock[0] += wall
+        junit = next(str(arg).split("=", 1)[1] for arg in args if str(arg).startswith("--junitxml="))
+        Path(junit).write_text(f'<testsuite><testcase classname="{args[-1]}" name="one" time="{body}"/></testsuite>', encoding="utf-8")
+        return {"exit_code": 0, "timed_out": False, "wall_time_seconds": wall, "log_tail": ""}
+    monkeypatch.setattr(runner, "execute_process", execute)
+    records = [{"test_file": name, "risk_score": .9, "estimated_duration": cost,
+                "duration_source": "historical_outcomes"} for name, cost in [("test_small.py", .01), ("test_changed.py", 2.)]]
+    result = run_plan(tmp_path, Path(sys.executable), tmp_path, records, 120.)
+    assert result["stop_reason"] == "plan_completed"
+    assert len(result["executions"]) == 2
+    assert result["duration_scale_final"] == 1.
+    assert result["observed_process_overhead_seconds"] == pytest.approx(1.5)
+
+
+def test_inventory_respects_marker_deselection_without_running_tests(tmp_path):
+    (tmp_path / "pytest.ini").write_text('[pytest]\naddopts = -m "not optin"\nmarkers = optin: optional tests\n', encoding="utf-8")
+    (tmp_path / "test_active.py").write_text('def test_active():\n    raise AssertionError("collection must not execute this")\n', encoding="utf-8")
+    (tmp_path / "test_optin.py").write_text('import pytest\n@pytest.mark.optin\ndef test_optin():\n    pass\n', encoding="utf-8")
+    (tmp_path / "helpers.py").write_text('pass\n', encoding="utf-8")
+    inventory = collect_inventory(tmp_path, Path(sys.executable), tmp_path, "-m pytest", 30)
+    assert inventory["files"] == ["test_active.py"]
+    assert inventory["case_count"] == 1
+
+
+def test_positional_pytest_scope_cannot_expand_approved_plan(tmp_path):
+    repo = make_repository(tmp_path)
+    (repo / "tests/test_unapproved.py").write_text("def test_unapproved():\n    assert False\n", encoding="utf-8")
+    command(["git", "add", "."], repo)
+    command(["git", "commit", "-m", "unapproved failure"], repo)
+    report = run_execution(repo, "HEAD", plan(repo, ["tests/test_maths.py"]), tmp_path / "scoped.json",
+        test_command="-m pytest tests", compare_full=True, python_executable=Path(sys.executable))
+    assert report["selected_run"]["stop_reason"] == "plan_completed"
+    assert len(report["selected_run"]["outcomes"]) == 1
+    assert all(item["outcome"] == "passed" for item in report["selected_run"]["outcomes"].values())
+    assert report["comparison"]["full_failing_test_count"] == 1
+    assert report["comparison"]["regression_recall"] == 0
+
+
+def test_plan_with_only_deselected_files_reports_no_runnable_tests(tmp_path):
+    repo = make_repository(tmp_path)
+    (repo / "pytest.ini").write_text('[pytest]\naddopts = -m "not optin"\nmarkers = optin: optional tests\n', encoding="utf-8")
+    (repo / "tests/test_optin.py").write_text('import pytest\n@pytest.mark.optin\ndef test_optin():\n    assert False\n', encoding="utf-8")
+    command(["git", "add", "."], repo)
+    command(["git", "commit", "-m", "opt-in test"], repo)
+    report = run_execution(repo, "HEAD", plan(repo, ["tests/test_optin.py"]), tmp_path / "excluded.json",
+                           python_executable=Path(sys.executable))
+    assert report["excluded_plan_files"] == ["tests/test_optin.py"]
+    assert report["selected_run"]["stop_reason"] == "no_runnable_tests_collected"
+    assert report["selected_run"]["outcomes"] == {}
+    assert report["selected_run"]["executions"] == []
 
 
 def test_incomplete_full_suite_does_not_claim_recall_or_savings():
